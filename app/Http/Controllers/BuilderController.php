@@ -93,6 +93,7 @@ class BuilderController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:users,username,'.$user->id,
+            'mitra_id' => 'nullable|string|max:50|unique:users,mitra_id,'.$user->id,
             'email' => 'nullable|string|email|max:255|unique:users,email,'.$user->id,
             'password' => 'nullable|string|min:8',
             'is_active' => 'required|boolean',
@@ -102,6 +103,7 @@ class BuilderController extends Controller
         $data = [
             'name' => $request->name,
             'username' => $request->username,
+            'mitra_id' => $request->mitra_id,
             'email' => $request->email,
             'is_active' => $request->is_active,
             'origin' => $request->origin,
@@ -190,6 +192,7 @@ class BuilderController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:users',
+            'mitra_id' => 'nullable|string|max:50|unique:users',
             'email' => 'nullable|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'role' => 'required|in:isp,builder,owner',
@@ -201,6 +204,7 @@ class BuilderController extends Controller
         User::create([
             'name' => $request->name,
             'username' => $request->username,
+            'mitra_id' => $request->mitra_id,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => $request->role,

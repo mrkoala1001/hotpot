@@ -18,7 +18,7 @@
     page: 1,
     perPage: 25,
     get totalPages() {
-        return Math.ceil(this.filteredUsers.length / this.perPage);
+        return Math.ceil(this.filteredUsers.length / this.perPage) || 1;
     },
     get paginatedUsers() {
         let start = (this.page - 1) * this.perPage;
@@ -47,180 +47,301 @@
         }
     }
 }">
-    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-800">Hotspot Active Users</h2>
-            <p class="text-sm text-gray-500">Total Online: <span class="font-bold text-blue-600" x-text="users.length"></span> User</p>
-        </div>
-        <div class="flex flex-col md:flex-row gap-2 w-full md:w-auto">
-            <div class="relative w-full md:w-64">
-                <input type="text" x-model="search" placeholder="Cari user online..." 
-                       class="w-full pl-10 pr-4 py-2 border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm">
-                <i class="fas fa-search absolute left-3 top-2.5 text-gray-400"></i>
+    <!-- Header Section -->
+    <div class="mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 bg-white p-6 rounded-3xl shadow-lg shadow-slate-200/50 border border-slate-100">
+            <div>
+                <h2 class="text-3xl font-black text-slate-800 tracking-tight mb-2">Hotspot Active Users</h2>
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-lg border border-emerald-100">
+                    <span class="relative flex h-3 w-3">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-black text-emerald-700 uppercase tracking-widest">Total Online: <span class="text-emerald-900 ml-1" x-text="users.length"></span> User</span>
+                </div>
             </div>
-            <a href="{{ route('voucher.online') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded shadow transition text-sm flex items-center justify-center">
-                <i class="fas fa-sync mr-2"></i>Refresh
-            </a>
+            <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto mt-4 md:mt-0">
+                <div class="relative w-full md:w-80">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <i class="fas fa-search text-slate-400"></i>
+                    </div>
+                    <input type="text" x-model="search" placeholder="Cari user, ip, mac, comment..." 
+                           class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 text-slate-700 font-bold rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all">
+                </div>
+                <a href="{{ route('voucher.online') }}" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 px-6 rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center shrink-0">
+                    <i class="fas fa-sync-alt mr-2"></i> REFRESH
+                </a>
+            </div>
         </div>
     </div>
     
     @if ($routerStatus == 'Connected')
-    <div class="bg-white shadow-md rounded-lg overflow-hidden border-t-4 border-blue-600">
+    <!-- Table Container -->
+    <div class="bg-white shadow-xl shadow-slate-200/40 rounded-3xl overflow-hidden border border-slate-100">
         <div class="overflow-x-auto">
-            <table class="min-w-full leading-normal text-[11px]">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
                 <thead>
-                    <tr class="bg-gray-100 uppercase text-gray-600 border-b text-[10px]">
-                        <th class="px-4 py-2 text-left font-bold w-10">#</th>
-                        <th class="px-4 py-2 text-left font-bold">Server</th>
-                        <th class="px-4 py-2 text-left font-bold">User</th>
-                        <th class="px-4 py-2 text-left font-bold">Address</th>
-                        <th class="px-4 py-2 text-right font-bold">Uptime</th>
-                        <th class="px-4 py-2 text-right font-bold">Idle Time</th>
-                        <th class="px-4 py-2 text-right font-bold">Rx / Tx</th>
-                        <th class="px-4 py-2 text-center font-bold w-20">Act</th>
+                    <tr class="bg-slate-50 border-b border-slate-100">
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400 w-10">#</th>
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400">User / Comment</th>
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400">Server</th>
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400">Address (IP/MAC)</th>
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400 text-right">Uptime / Idle</th>
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400 text-right">Traffic (Rx/Tx)</th>
+                        <th class="px-6 py-5 text-[10px] font-black tracking-widest uppercase text-slate-400 text-center w-24">Aksi</th>
                     </tr>
                 </thead>
-                <!-- Outer TBODY removed to avoid nesting -->
+                <tbody class="divide-y divide-slate-100">
                     <template x-for="(u, index) in paginatedUsers" :key="u['.id']">
-                        <!-- SATU TBODY untuk setiap user -->
-                        <tbody class="divide-y divide-gray-200 border-b border-gray-100" x-bind:key="u['.id'] + '-group'">
-                            <!-- Comment Row - hanya tampil jika ada comment -->
-                            <tr x-show="u.comment && u.comment.trim() !== ''" class="bg-blue-50/30 border-b border-gray-100">
-                                <td colspan="8" class="px-4 py-1 text-blue-800 font-mono text-[10px] italic">
-                                    <span class="opacity-50 font-bold">;;;</span> 
-                                    <span x-text="u.comment"></span>
-                                </td>
-                            </tr>
-                            <!-- Data Row -->
-                            <tr class="hover:bg-blue-50 transition border-b border-gray-100 text-[10px] whitespace-nowrap">
-                                <td class="px-4 py-2 text-gray-500 font-mono" x-text="((page - 1) * perPage) + index + 1"></td>
-                                <td class="px-4 py-2 text-gray-600 font-mono" x-text="u.server || '-'"></td>
-                                <td class="px-4 py-2 font-bold text-blue-600" x-text="u.user"></td>
-                                <td class="px-4 py-2 text-gray-600 font-mono">
-                                    <span x-text="u.address"></span>
-                                    <span x-show="u['mac-address']" class="text-xs text-gray-400 block md:inline md:ml-1" x-text="'(' + u['mac-address'] + ')'"></span>
-                                </td>
-                                <td class="px-4 py-2 font-semibold text-orange-600 font-mono text-right" x-text="u.uptime || '0s'"></td>
-                                <td class="px-4 py-2 text-gray-500 font-mono text-right" x-text="u['idle-time'] || '0s'"></td>
-                                <td class="px-4 py-2 text-gray-600 font-mono text-right">
-                                    <span class="text-green-600" x-text="formatBytes(u['bytes-in']) || '0 B'"></span> / 
-                                    <span class="text-blue-600" x-text="formatBytes(u['bytes-out']) || '0 B'"></span>
-                                </td>
-                                <td class="px-4 py-2 text-center">
-                                    <button @click="viewData = u; viewModalOpen = true" class="text-blue-500 hover:text-blue-700 mx-1" title="View Details">
-                                        <i class="fas fa-eye text-sm"></i>
+                        <tr class="hover:bg-indigo-50/40 transition-colors duration-200 group">
+                            <!-- Index -->
+                            <td class="px-6 py-5 text-slate-400 font-black text-xs" x-text="((page - 1) * perPage) + index + 1"></td>
+                            
+                            <!-- User & Comment (Combined) -->
+                            <td class="px-6 py-5">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 border border-indigo-200">
+                                        <i class="fas fa-user text-sm"></i>
+                                    </div>
+                                    <div class="flex flex-col">
+                                        <span class="font-black text-slate-800 text-sm tracking-tight" x-text="u.user"></span>
+                                        <template x-if="u.comment && u.comment.trim() !== ''">
+                                            <span class="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-widest flex items-center">
+                                                <i class="fas fa-comment-dots opacity-50 mr-1.5"></i> <span x-text="u.comment"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Server -->
+                            <td class="px-6 py-5">
+                                <span class="inline-flex px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-black text-[10px] uppercase tracking-widest border border-slate-200 shadow-sm" x-text="u.server || '-'"></span>
+                            </td>
+
+                            <!-- Address (IP & MAC) -->
+                            <td class="px-6 py-5">
+                                <div class="flex flex-col">
+                                    <div class="font-mono font-bold text-slate-700 text-xs mb-1" x-text="u.address"></div>
+                                    <template x-if="u['mac-address']">
+                                        <div class="text-[10px] font-mono text-purple-500 font-bold bg-purple-50 px-2 py-0.5 rounded border border-purple-100 inline-block w-max" x-text="u['mac-address']"></div>
+                                    </template>
+                                </div>
+                            </td>
+
+                            <!-- Uptime & Idle -->
+                            <td class="px-6 py-5 text-right">
+                                <div class="flex flex-col items-end">
+                                    <div class="font-mono font-black text-emerald-600 text-xs mb-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100" x-text="u.uptime || '0s'"></div>
+                                    <div class="text-[10px] font-mono text-slate-400 font-bold" x-show="u['idle-time'] && u['idle-time'] !== '0s'">
+                                        Idle: <span x-text="u['idle-time']"></span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Traffic -->
+                            <td class="px-6 py-5 text-right font-mono text-[11px] font-bold">
+                                <div class="flex flex-col items-end gap-1">
+                                    <span class="text-blue-600"><i class="fas fa-arrow-down text-[9px] mr-1 opacity-70"></i> <span x-text="formatBytes(u['bytes-in']) || '0 B'"></span></span>
+                                    <span class="text-amber-600"><i class="fas fa-arrow-up text-[9px] mr-1 opacity-70"></i> <span x-text="formatBytes(u['bytes-out']) || '0 B'"></span></span>
+                                </div>
+                            </td>
+
+                            <!-- Actions -->
+                            <td class="px-6 py-5 text-center">
+                                <div class="flex items-center justify-center gap-2">
+                                    <button @click="viewData = u; viewModalOpen = true" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition" title="View Details">
+                                        <i class="fas fa-eye text-xs"></i>
                                     </button>
                                     <a :href="'{{ route('voucher.kick') }}?id=' + encodeURIComponent(u['.id'])" 
-                                       onclick="return confirm('Yakin ingin memutuskan user ini?')"
-                                       class="text-red-500 hover:text-red-700 mx-1 font-bold transition hover:scale-110 inline-block" 
-                                       title="Remove Session">
-                                        <i class="fas fa-sign-out-alt text-sm"></i>
+                                       onclick="return confirm('Yakin ingin memutuskan sesi user ini?')"
+                                       class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-500 text-red-500 hover:text-white flex items-center justify-center transition border border-red-100 hover:border-red-500" 
+                                       title="Putuskan Koneksi (Kick)">
+                                        <i class="fas fa-sign-out-alt text-xs"></i>
                                     </a>
-                                </td>
-                            </tr>
-                        </tbody>
+                                </div>
+                            </td>
+                        </tr>
                     </template>
+                </tbody>
             </table>
         </div>
         
         <!-- Pagination Controls -->
-        <div class="px-6 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between" x-show="totalPages > 1">
-            <div class="text-xs font-bold text-gray-500">
-                Halaman <span x-text="page"></span> dari <span x-text="totalPages"></span>
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4" x-show="totalPages > 1">
+            <div class="text-[11px] font-black uppercase tracking-widest text-slate-500">
+                Halaman <span class="bg-white px-2 py-1 rounded border border-slate-200 text-indigo-600 mx-1" x-text="page"></span> dari <span class="text-slate-700" x-text="totalPages"></span>
             </div>
             <div class="flex gap-2">
-                <button @click="page--" :disabled="page <= 1" class="px-3 py-1 bg-white border border-gray-300 rounded text-xs font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                    Prev
+                <button @click="page--" :disabled="page <= 1" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black tracking-wide text-slate-600 hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm">
+                    <i class="fas fa-chevron-left mr-1"></i> SEBELUMNYA
                 </button>
-                <button @click="page++" :disabled="page >= totalPages" class="px-3 py-1 bg-white border border-gray-300 rounded text-xs font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                    Next
+                <button @click="page++" :disabled="page >= totalPages" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black tracking-wide text-slate-600 hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm">
+                    SELANJUTNYA <i class="fas fa-chevron-right ml-1"></i>
                 </button>
             </div>
         </div>
 
         <!-- Empty State -->
         <template x-if="filteredUsers.length === 0">
-            <div class="px-5 py-12 bg-white text-center">
-                <div class="flex flex-col items-center justify-center">
-                    <i class="fas fa-users-slash text-gray-300 text-4xl mb-3"></i>
-                    <p class="text-gray-400 italic font-medium">
-                        <span x-show="search === ''">Tidak ada user online saat ini.</span>
-                        <span x-show="search !== ''">Tidak ada user yang sesuai dengan pencarian.</span>
-                    </p>
+            <div class="px-6 py-24 text-center">
+                <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-200 shadow-sm relative">
+                    <i class="fas fa-users-slash text-4xl text-slate-300"></i>
+                    <div class="absolute -bottom-2 -right-2">
+                        <span class="relative flex h-6 w-6">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-6 w-6 bg-red-500 border-2 border-white"></span>
+                        </span>
+                    </div>
                 </div>
+                <h4 class="text-xl font-black text-slate-700 mb-2">Tidak Ada User Online</h4>
+                <p class="text-sm text-slate-500 font-medium">
+                    <span x-show="search === ''">Saat ini tidak ada perangkat atau user yang sedang login.</span>
+                    <span x-show="search !== ''">Tidak ada user yang cocok dengan kata kunci '<span x-text="search" class="font-bold"></span>'.</span>
+                </p>
             </div>
         </template>
-            </table>
-        </div>
     </div>
     @else
-    <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-sm" role="alert">
-        <div class="flex items-center">
-            <i class="fas fa-exclamation-triangle mr-3"></i>
-            <div>
-                <p class="font-bold">Koneksi Gagal</p>
-                <p class="text-sm">Tidak dapat terhubung ke MikroTik. Silakan periksa pengaturan API.</p>
-                <p class="text-xs text-gray-500 mt-2">{{ $routerStatus }}</p>
+    <!-- Error State -->
+    <div class="bg-red-50 border-l-4 border-red-500 p-6 rounded-2xl shadow-sm">
+        <div class="flex items-start">
+            <div class="mt-0.5 text-red-500">
+                <i class="fas fa-exclamation-triangle text-2xl"></i>
+            </div>
+            <div class="ml-4">
+                <h3 class="text-lg font-black text-red-800">Koneksi Router Terputus</h3>
+                <p class="text-sm text-red-600 mt-1">Sistem saat ini tidak dapat berkomunikasi dengan router MikroTik. Silakan periksa pengaturan API atau jaringan router Anda.</p>
+                <div class="mt-3 bg-white/50 inline-block px-3 py-1.5 rounded-lg border border-red-100 text-xs font-bold text-red-800 font-mono">
+                    STATUS: {{ $routerStatus }}
+                </div>
             </div>
         </div>
     </div>
     @endif
     
-    <!-- View Modal -->
-    <div x-show="viewModalOpen" class="fixed inset-0 z-50 overflow-y-auto" style="display: none;">
-        <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-            <div x-show="viewModalOpen" @click="viewModalOpen = false" class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"></div>
+    <!-- View Data Modal -->
+    <div x-show="viewModalOpen" class="fixed inset-0 z-[100] overflow-y-auto" style="display: none;">
+        <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+            <!-- Overlay -->
+            <div x-show="viewModalOpen" 
+                 x-transition:enter="ease-out duration-300" 
+                 x-transition:enter-start="opacity-0" 
+                 x-transition:enter-end="opacity-100" 
+                 x-transition:leave="ease-in duration-200" 
+                 x-transition:leave-start="opacity-100" 
+                 x-transition:leave-end="opacity-0" 
+                 @click="viewModalOpen = false" 
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"></div>
+            
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-            <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Session Details</h3>
-                    <div class="space-y-3 text-sm">
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">User:</span>
-                            <span class="col-span-2 text-blue-600 font-mono" x-text="viewData.user"></span>
+            
+            <!-- Modal Box -->
+            <div x-show="viewModalOpen" 
+                 x-transition:enter="ease-out duration-300" 
+                 x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" 
+                 x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100" 
+                 x-transition:leave="ease-in duration-200" 
+                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" 
+                 x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="inline-block align-bottom bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full border border-slate-100">
+                
+                <!-- Modal Header -->
+                <div class="bg-indigo-600 px-6 py-5 flex justify-between items-center relative overflow-hidden">
+                    <div class="absolute right-0 top-0 opacity-10 mt-[-20px] mr-[-20px]">
+                        <i class="fas fa-wifi text-9xl text-white"></i>
+                    </div>
+                    <div class="relative z-10 flex items-center gap-3">
+                        <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white backdrop-blur-md">
+                            <i class="fas fa-info"></i>
                         </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">Server:</span>
-                            <span class="col-span-2 font-mono" x-text="viewData.server || '-'"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">IP Address:</span>
-                            <span class="col-span-2 font-mono" x-text="viewData.address"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">MAC Address:</span>
-                            <span class="col-span-2 font-mono text-purple-600" x-text="viewData['mac-address'] || '-'"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">Profile:</span>
-                            <span class="col-span-2" x-text="viewData.profile || '-'"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">Uptime:</span>
-                            <span class="col-span-2 text-orange-600 font-mono" x-text="viewData.uptime || '0s'"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">Idle Time:</span>
-                            <span class="col-span-2 font-mono" x-text="viewData['idle-time'] || '0s'"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">Bytes In:</span>
-                            <span class="col-span-2 text-green-600 font-mono" x-text="formatBytes(viewData['bytes-in'])"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <span class="font-bold text-gray-600">Bytes Out:</span>
-                            <span class="col-span-2 text-blue-600 font-mono" x-text="formatBytes(viewData['bytes-out'])"></span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2" x-show="viewData.comment">
-                            <span class="font-bold text-gray-600">Comment:</span>
-                            <span class="col-span-2 italic text-gray-700" x-text="viewData.comment"></span>
+                        <div>
+                            <h3 class="text-xl font-black text-white leading-tight">Detail Sesi Aktif</h3>
+                            <p class="text-[10px] uppercase tracking-widest text-indigo-200 font-bold mt-0.5">Live MikroTik Data</p>
                         </div>
                     </div>
-                </div>
-                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                    <button @click="viewModalOpen = false" type="button" class="w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm">
-                        Close
+                    <button @click="viewModalOpen = false" class="relative z-10 text-indigo-200 hover:text-white transition cursor-pointer p-2">
+                        <i class="fas fa-times text-xl"></i>
                     </button>
+                </div>
+                
+                <!-- Modal Body -->
+                <div class="px-6 py-6 bg-white">
+                    <div class="border border-slate-100 rounded-2xl p-5 bg-slate-50/50 space-y-4 text-sm">
+                        <!-- Stat Row -->
+                        <div class="grid grid-cols-3 gap-2 pb-3 border-b border-slate-100/70">
+                            <span class="font-bold text-slate-400 text-xs uppercase tracking-widest flex items-center"><i class="fas fa-user mr-2 opacity-50"></i> User Target</span>
+                            <span class="col-span-2 text-indigo-600 font-black text-base" x-text="viewData.user"></span>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-2 pb-3 border-b border-slate-100/70">
+                            <span class="font-bold text-slate-400 text-xs uppercase tracking-widest flex items-center"><i class="fas fa-server mr-2 opacity-50"></i> Dari Server</span>
+                            <span class="col-span-2 font-black text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 inline-block w-max" x-text="viewData.server || '-'"></span>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-2 pb-3 border-b border-slate-100/70">
+                            <span class="font-bold text-slate-400 text-xs uppercase tracking-widest flex items-center"><i class="fas fa-network-wired mr-2 opacity-50"></i> IP Address</span>
+                            <span class="col-span-2 font-mono font-bold text-slate-800" x-text="viewData.address"></span>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-2 pb-3 border-b border-slate-100/70">
+                            <span class="font-bold text-slate-400 text-xs uppercase tracking-widest flex items-center"><i class="fas fa-laptop mr-2 opacity-50"></i> MAC Addr</span>
+                            <span class="col-span-2 font-mono font-bold text-purple-600" x-text="viewData['mac-address'] || '-'"></span>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-2 pb-3 border-b border-slate-100/70">
+                            <span class="font-bold text-slate-400 text-xs uppercase tracking-widest flex items-center"><i class="fas fa-cog mr-2 opacity-50"></i> User Profile</span>
+                            <span class="col-span-2 font-black text-slate-700" x-text="viewData.profile || '-'"></span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 pt-2">
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm top-0 text-center relative overflow-hidden group">
+                                <i class="fas fa-clock text-4xl text-slate-100 absolute -right-2 -bottom-2 group-hover:scale-110 transition-transform"></i>
+                                <div class="relative z-10">
+                                    <div class="text-[10px] font-black uppercase text-emerald-600 tracking-widest mb-1 pointer-events-none">Waktu Aktif</div>
+                                    <div class="font-mono text-xl font-bold text-emerald-700" x-text="viewData.uptime || '0s'"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm top-0 text-center relative overflow-hidden group">
+                                <i class="fas fa-bed text-4xl text-slate-100 absolute -right-2 -bottom-2 group-hover:scale-110 transition-transform"></i>
+                                <div class="relative z-10">
+                                    <div class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1 pointer-events-none">Status Idle</div>
+                                    <div class="font-mono text-xl font-bold text-slate-600" x-text="viewData['idle-time'] || '0s'"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 mt-2">
+                            <div class="bg-blue-50/50 p-2 rounded-lg border border-blue-100 text-center">
+                                <div class="text-[9px] font-black uppercase text-blue-500 tracking-widest mb-0.5"><i class="fas fa-arrow-down mr-1"></i> Data Masuk (Rx)</div>
+                                <div class="font-mono text-xs font-bold text-blue-700" x-text="formatBytes(viewData['bytes-in'])"></div>
+                            </div>
+                            <div class="bg-amber-50/50 p-2 rounded-lg border border-amber-100 text-center">
+                                <div class="text-[9px] font-black uppercase text-amber-500 tracking-widest mb-0.5"><i class="fas fa-arrow-up mr-1"></i> Data Keluar (Tx)</div>
+                                <div class="font-mono text-xs font-bold text-amber-700" x-text="formatBytes(viewData['bytes-out'])"></div>
+                            </div>
+                        </div>
+                        
+                        <template x-if="viewData.comment">
+                            <div class="mt-4 bg-yellow-50 p-3 rounded-xl border border-yellow-200">
+                                <span class="block font-bold text-yellow-600 text-[10px] uppercase tracking-widest mb-1 flex items-center"><i class="fas fa-comment-dots mr-1"></i> Catatan/Komentar:</span>
+                                <span class="text-yellow-800 font-bold italic font-mono text-sm leading-relaxed" x-text="viewData.comment"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                
+                <!-- Modal Footer -->
+                <div class="bg-slate-50 px-6 py-5 border-t border-slate-100 sm:flex sm:flex-row-reverse sm:gap-3">
+                    <button @click="viewModalOpen = false" type="button" class="w-full sm:w-auto inline-flex justify-center items-center rounded-xl px-6 py-3 bg-slate-800 text-sm font-black text-white hover:bg-slate-900 focus:outline-none transition-colors shadow-lg shadow-slate-800/30 tracking-wide">
+                        TUTUP DETAIL
+                    </button>
+                    <a :href="'{{ route('voucher.kick') }}?id=' + encodeURIComponent(viewData['.id'])" 
+                       onclick="return confirm('Yakin ingin memutuskan sesi user ini?')"
+                       class="w-full sm:w-auto mt-3 sm:mt-0 inline-flex justify-center items-center rounded-xl px-6 py-3 bg-red-100 text-sm font-black text-red-600 hover:bg-red-200 hover:text-red-700 focus:outline-none transition-colors tracking-wide">
+                        <i class="fas fa-sign-out-alt mr-2"></i> PUTUSKAN (KICK)
+                    </a>
                 </div>
             </div>
         </div>
@@ -230,33 +351,14 @@
 <script>
 // Fungsi untuk format bytes (Client-Side)
 function formatBytes(bytes) {
-    // Handle null, undefined, string
     if (bytes === null || bytes === undefined || bytes === '') return '0 B';
-    
-    // Convert to number
     const num = typeof bytes === 'string' ? parseInt(bytes, 10) : bytes;
-    
-    // Validate number
     if (isNaN(num) || num < 0) return '0 B';
     if (num === 0) return '0 B';
     
     const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(num) / Math.log(1024));
-    
     return parseFloat((num / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];
 }
-
-document.addEventListener('alpine:init', () => {
-    console.log('Hotspot Data:', window.hotspotData);
-});
 </script>
-
-<style>
-.font-mono {
-    font-family: 'Courier New', Courier, monospace;
-}
-.bg-blue-50\/30 {
-    background-color: rgba(239, 246, 255, 0.3);
-}
-</style>
 @endsection

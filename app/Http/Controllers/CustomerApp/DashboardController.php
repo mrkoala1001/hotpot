@@ -29,9 +29,20 @@ class DashboardController extends Controller
             'password' => 'required',
         ]);
 
+        // Method 1: App Credentials (Primary)
         $customer = \App\Models\CustomerMember::where('app_username', $request->username)
             ->where('app_password', $request->password)
             ->first();
+
+        // Method 2: Device Credentials (Secondary, specifically for PERUMAHAN/PPPoE users)
+        if (!$customer) {
+            $customer = \App\Models\CustomerMember::where('type', 'PERUMAHAN')
+                ->where(function($q) use ($request) {
+                    $q->where('device_username', $request->username)
+                      ->where('device_password', $request->password);
+                })
+                ->first();
+        }
 
         if ($customer) {
             session(['customer_id' => $customer->id]);
@@ -48,17 +59,40 @@ class DashboardController extends Controller
     {
         $customerId = session('customer_id');
         $customer = CustomerMember::findOrFail($customerId);
+        $posters = \App\Models\Poster::where('user_id', $customer->user_id)->where('is_active', true)->get();
+        $ownerProfiles = \App\Models\HotspotProfileMetadata::where('user_id', $customer->user_id)->get();
+
+        $banners = $posters->where('type', 'banner')->values();
+        $programs = $posters->where('type', 'program')->values();
+        $pakets = $posters->where('type', 'paket')->values();
 
         if ($customer->type === 'RESELLER') {
-            return $this->resellerDashboard($customer);
+            return $this->resellerDashboard($customer, $banners, $programs, $pakets, $ownerProfiles);
         } elseif ($customer->type === 'PERUMAHAN') {
-            return $this->pppoeDashboard($customer);
+            return $this->pppoeDashboard($customer, $banners, $programs, $pakets, $ownerProfiles);
         } else {
-            return $this->memberDashboard($customer);
+            return $this->memberDashboard($customer, $banners, $programs, $pakets, $ownerProfiles);
         }
     }
 
-    protected function resellerDashboard($customer)
+    public function showPromo($id)
+    {
+        $customerId = session('customer_id');
+        if (!$customerId) {
+            return redirect()->route('customer_app.login');
+        }
+        
+        $customer = CustomerMember::findOrFail($customerId);
+
+        $promo = \App\Models\Poster::where('id', $id)
+            ->where('user_id', $customer->user_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        return view('customer_app.promo.show', compact('customer', 'promo'));
+    }
+
+    protected function resellerDashboard($customer, $banners, $programs, $pakets, $ownerProfiles)
     {
         // Stats for current reseller
         $totalVouchers = BillingHistory::where('customer_id', $customer->id)->count();
@@ -69,7 +103,7 @@ class DashboardController extends Controller
             ->whereNotNull('first_login_at')
             ->sum('selling_price');
 
-        return view('customer_app.dashboards.reseller', compact('customer', 'totalVouchers', 'totalSold', 'revenue'));
+        return view('customer_app.dashboards.reseller', compact('customer', 'totalVouchers', 'totalSold', 'revenue', 'banners', 'programs', 'pakets', 'ownerProfiles'));
     }
 
     // --- VOUCHER FEATURES ---
@@ -405,14 +439,53 @@ class DashboardController extends Controller
         return view('customer_app.reseller.topup', compact('customer'));
     }
 
-    protected function pppoeDashboard($customer)
+    protected function pppoeDashboard($customer, $banners, $programs, $pakets, $ownerProfiles)
     {
-        return view('customer_app.dashboards.pppoe', compact('customer'));
+        $status = 'Offline';
+        $mkInfo = null;
+
+        $owner = User::find($customer->user_id);
+        $mkConfig = $owner->mikrotikConfigs->first();
+        $ispName = $owner->name;
+
+        // Fetch user reports (Laporan Gangguan)
+        $reports = \App\Models\Report::where('sender_id', $customer->id)
+            ->where('sender_type', \App\Models\CustomerMember::class)
+            ->latest()
+            ->take(5)
+            ->get();
+
+        // Placeholder for News (Berita)
+        $news = []; // Could be fetched from a table later
+
+        if ($mkConfig && ($customer->device_username || $customer->app_username)) {
+            try {
+                $client = new \RouterOS\Client([
+                    'host' => $mkConfig->host,
+                    'user' => $mkConfig->user,
+                    'pass' => $mkConfig->pass,
+                    'port' => (int)($mkConfig->port ?? 8728),
+                    'timeout' => 3,
+                ]);
+
+                $username = $customer->device_username ?: $customer->app_username;
+                $active = $client->query((new \RouterOS\Query('/ppp/active/print'))->equal('name', $username))->read();
+
+                if (!empty($active)) {
+                    $status = 'Online';
+                    $mkInfo = $active[0];
+                }
+            } catch (\Exception $e) {
+                \Log::error("PPPoE Dashboard Error: " . $e->getMessage());
+            }
+        }
+
+        return view('customer_app.dashboards.pppoe', compact('customer', 'status', 'mkInfo', 'ispName', 'reports', 'news', 'banners', 'programs', 'pakets', 'ownerProfiles'));
     }
 
-    protected function memberDashboard($customer)
+    protected function memberDashboard($customer, $banners, $programs, $pakets, $ownerProfiles)
     {
-        return view('customer_app.dashboards.member', compact('customer'));
+        return view('customer_app.dashboards.member', compact('customer', 'banners', 'programs', 'pakets', 'ownerProfiles'));
     }
 
     public function logout()

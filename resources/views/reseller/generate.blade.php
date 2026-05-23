@@ -203,6 +203,29 @@
     [x-cloak] { display: none !important; }
 </style>
 
+<!-- Custom Confirm Modal Time Limit -->
+<div id="confirmTimeLimitModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4 transition-all">
+    <div class="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full mx-4 border border-slate-100 animate-in zoom-in duration-200">
+        <div class="flex items-start gap-4 mb-6">
+            <div class="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-exclamation-triangle text-orange-500 text-lg"></i>
+            </div>
+            <div class="pt-1">
+                <h3 class="text-lg font-black text-slate-800 leading-tight">Time Limit Kosong</h3>
+                <p class="text-[11px] text-slate-500 font-bold mt-1.5 leading-relaxed">Voucher ini akan dibuat <span class="text-orange-600">tanpa batasan durasi</span> penggunaan.</p>
+            </div>
+        </div>
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <button type="button" id="btnCancelTimeLimit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
+                Kembali
+            </button>
+            <button type="button" id="btnProceedTimeLimit" class="px-5 py-2.5 rounded-xl text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/30 transition-all">
+                Tetap Lanjutkan
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- Loading Overlay -->
 <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-center justify-center p-4">
     <div class="bg-white p-8 md:p-12 rounded-[2.5rem] shadow-2xl text-center max-w-sm w-full mx-4 border border-indigo-100 animate-in zoom-in duration-300">
@@ -278,7 +301,7 @@
 
                 const qtyInput = form.querySelector('input[name=qty]');
                 const profileSelect = form.querySelector('select[name=profile]');
-                const timeLimitInput = form.querySelector('input[name=timelimit]');
+                const timeLimitInput = form.querySelector('input[name="timelimit"]');
                 
                 // Basic validation
                 if (!profileSelect.value || parseInt(qtyInput.value) <= 0) {
@@ -286,11 +309,11 @@
                 }
 
                 // CHECK TIMELIMIT VS VALIDITY
-                if (timeLimitInput && timeLimitInput.value) {
-                    const timeLimitSec = parseToSeconds(timeLimitInput.value);
+                if (timeLimitInput && timeLimitInput.value.trim()) {
+                    const timeLimitSec = parseToSeconds(timeLimitInput.value.trim());
                     
                     // Get validity from profiles data
-                    const profiles = {{ json_encode($profiles) }};
+                    const profiles = {!! json_encode($profiles) !!};
                     const selectedProf = profiles.find(p => p.name === profileSelect.value);
                     const validity = selectedProf && selectedProf.local_metadata ? selectedProf.local_metadata.validity : '';
                     
@@ -302,6 +325,23 @@
                             return false;
                         }
                     }
+                } else if (timeLimitInput && timeLimitInput.value.trim() === '' && !form.__timeLimitConfirmed) {
+                    e.preventDefault();
+                    
+                    const modal = document.getElementById('confirmTimeLimitModal');
+                    modal.classList.remove('hidden');
+                    
+                    document.getElementById('btnCancelTimeLimit').onclick = function() {
+                        modal.classList.add('hidden');
+                        isSubmitting = false; // reset state if needed
+                    };
+                    
+                    document.getElementById('btnProceedTimeLimit').onclick = function() {
+                        modal.classList.add('hidden');
+                        form.__timeLimitConfirmed = true; 
+                        document.getElementById('btnSubmit').click(); // trigger re-submit
+                    };
+                    return false;
                 }
 
                 isSubmitting = true;

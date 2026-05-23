@@ -22,6 +22,7 @@ class User extends Authenticatable
         'name',
         'email',
         'username',
+        'mitra_id',
         'password',
         'role',
         'created_by', // Added ownership

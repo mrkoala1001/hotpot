@@ -41,7 +41,7 @@
 
                 <div class="space-y-6">
                     <!-- Info Section -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
                             <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2 ml-1">Nama Lengkap</label>
                             <div class="relative">
@@ -63,14 +63,24 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2 ml-1">Alamat Email (Opsional)</label>
+                            <label class="block text-xs font-black text-indigo-400 uppercase tracking-widest mb-2 ml-1">ID Referral</label>
                             <div class="relative">
-                                <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                                <input type="email" name="email" value="{{ old('email', $user->email) }}"
-                                    class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border-slate-100 rounded-2xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition duration-300 text-slate-700 font-bold">
+                                <i class="fas fa-link absolute left-4 top-1/2 -translate-y-1/2 text-indigo-300"></i>
+                                <input type="text" name="mitra_id" value="{{ old('mitra_id', $user->mitra_id) }}" 
+                                    class="w-full pl-12 pr-4 py-3.5 bg-indigo-50 border-indigo-100 rounded-2xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition duration-300 text-indigo-700 font-bold" placeholder="Opsional">
                             </div>
-                            @error('email') <p class="text-rose-500 text-[10px] mt-1 font-bold">{{ $message }}</p> @enderror
+                            @error('mitra_id') <p class="text-rose-500 text-[10px] mt-1 font-bold">{{ $message }}</p> @enderror
                         </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2 ml-1">Alamat Email (Opsional)</label>
+                        <div class="relative">
+                            <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="email" name="email" value="{{ old('email', $user->email) }}"
+                                class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border-slate-100 rounded-2xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition duration-300 text-slate-700 font-bold">
+                        </div>
+                        @error('email') <p class="text-rose-500 text-[10px] mt-1 font-bold">{{ $message }}</p> @enderror
                     </div>
 
                     <div>

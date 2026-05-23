@@ -225,6 +225,9 @@
                             <div>
                                 <div class="font-bold text-slate-800 text-sm">{{ $user->name }}</div>
                                 <div class="text-[10px] text-slate-400 font-mono">{{ $user->username ?: $user->email }}</div>
+                                @if($user->mitra_id)
+                                    <div class="text-[10px] text-indigo-600 font-mono bg-indigo-50 px-1.5 py-0.5 rounded inline-block mt-0.5 shadow-sm border border-indigo-100" title="Link Pendaftaran"><i class="fas fa-link text-[8px] mr-1"></i>/app/daftar/{{ $user->mitra_id }}</div>
+                                @endif
                             </div>
                         </div>
                     </td>

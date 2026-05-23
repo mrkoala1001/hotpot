@@ -23,7 +23,7 @@
         <form action="{{ route('builder.user.store') }}" method="POST" class="p-8 space-y-6">
             @csrf
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                     <label class="block text-sm font-medium text-gray-300 mb-2">Nama Lengkap / Perusahaan</label>
                     <input type="text" name="name" required value="{{ old('name') }}" 
@@ -36,6 +36,15 @@
                            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
                     @error('username') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 text-indigo-400 font-bold">ID Referral Pendaftaran</label>
+                    <input type="text" name="mitra_id" value="{{ old('mitra_id') }}" placeholder="Opsional, cth: AGEN-99"
+                           class="w-full bg-indigo-900/40 border border-indigo-700 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+                    @error('mitra_id') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-1 gap-6">
                 <div>
                     <label class="block text-sm font-medium text-gray-300 mb-2">Email (Opsional)</label>
                     <input type="email" name="email" value="{{ old('email') }}" 

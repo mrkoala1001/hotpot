@@ -203,6 +203,7 @@ class HotSupportController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:users',
+            'mitra_id' => 'required|string|max:50|unique:users',
             'email' => 'nullable|email|max:255|unique:users',
             'password' => 'required|string|min:4',
             'location' => 'nullable|string',
@@ -217,6 +218,7 @@ class HotSupportController extends Controller
         User::create([
             'name' => $request->name,
             'username' => $request->username,
+            'mitra_id' => $request->mitra_id,
             'email' => $request->email,
             'password' => bcrypt($request->password),
             'role' => $request->role,
@@ -246,6 +248,7 @@ class HotSupportController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:users,username,' . $owner->id,
+            'mitra_id' => 'required|string|max:50|unique:users,mitra_id,' . $owner->id,
             'location' => 'nullable|string',
             'whatsapp' => 'nullable|string',
             'notes' => 'nullable|string',
@@ -258,6 +261,7 @@ class HotSupportController extends Controller
 
         $owner->name = $request->name;
         $owner->username = $request->username;
+        $owner->mitra_id = $request->mitra_id;
         $owner->location = $request->location;
         $owner->whatsapp = $request->whatsapp;
         $owner->notes = $request->notes;
@@ -505,7 +509,12 @@ class HotSupportController extends Controller
             $query->add('=shared-users=' . $request->shared_users);
             
             if ($request->rate_limit) $query->add('=rate-limit=' . $request->rate_limit);
-            if ($request->validity) $query->add('=session-timeout=' . $request->validity);
+            
+            $validity = $request->validity ?? '1d';
+            $query->add('=session-timeout=' . $validity);
+            
+            $onLoginScript = ":local u \$user;\n:local t \"$validity\";\n:if ([/system scheduler find name=\"\$u\"]=\"\") do={\n   /system scheduler add name=\"\$u\" interval=\$t on-event=\"/ip hotspot active remove [find user=\\\"\$u\\\"]; /ip hotspot user remove [find name=\\\"\$u\\\"]; /system scheduler remove [find name=\\\"\$u\\\"]\"\n}";
+            $query->add('=on-login=' . $onLoginScript);
             
             try {
                 $client->query($query)->read();
@@ -553,7 +562,12 @@ class HotSupportController extends Controller
             $query->add('=shared-users=' . $request->shared_users);
             
             if ($request->rate_limit) $query->add('=rate-limit=' . $request->rate_limit);
-            if ($request->validity) $query->add('=session-timeout=' . $request->validity);
+            
+            $validity = $request->validity ?? '1d';
+            $query->add('=session-timeout=' . $validity);
+            
+            $onLoginScript = ":local u \$user;\n:local t \"$validity\";\n:if ([/system scheduler find name=\"\$u\"]=\"\") do={\n   /system scheduler add name=\"\$u\" interval=\$t on-event=\"/ip hotspot active remove [find user=\\\"\$u\\\"]; /ip hotspot user remove [find name=\\\"\$u\\\"]; /system scheduler remove [find name=\\\"\$u\\\"]\"\n}";
+            $query->add('=on-login=' . $onLoginScript);
             
             try {
                 $client->query($query)->read();
@@ -699,7 +713,13 @@ class HotSupportController extends Controller
                 $query->add('=name=' . $data['name']);
                 $query->add('=shared-users=' . $data['shared_users']);
                 if ($data['rate_limit']) $query->add('=rate-limit=' . $data['rate_limit']);
-                if ($data['validity']) $query->add('=session-timeout=' . $data['validity']);
+                
+                $validity = $data['validity'] ?: '1d';
+                $query->add('=session-timeout=' . $validity);
+                
+                // Fixed Script
+                $onLoginScript = ":local u \$user;\n:local t \"$validity\";\n:if ([/system scheduler find name=\"\$u\"]=\"\") do={\n   /system scheduler add name=\"\$u\" interval=\$t on-event=\"/ip hotspot active remove [find user=\\\"\$u\\\"]; /ip hotspot user remove [find name=\\\"\$u\\\"]; /system scheduler remove [find name=\\\"\$u\\\"]\"\n}";
+                $query->add('=on-login=' . $onLoginScript);
 
                 try {
                     $client->query($query)->read();
@@ -915,6 +935,132 @@ class HotSupportController extends Controller
             return back()->with('success', 'Profile PPPoE berhasil dihapus.');
         } catch (\Exception $e) {
             return back()->with('error', 'Gagal menghapus profile: ' . $e->getMessage());
+        }
+    }
+    public function paymentGatewayIndex()
+    {
+        $config = \App\Models\PaymentGatewayConfig::where('user_id', auth()->id())->first();
+        return view('hotsupport.payment_gateway.index', compact('config'));
+    }
+
+    public function paymentGatewayUpdate(Request $request)
+    {
+        $request->validate([
+            'merchant_code' => 'required|string',
+            'api_key' => 'required|string',
+            'mode' => 'required|in:sandbox,production',
+        ]);
+
+        \App\Models\PaymentGatewayConfig::updateOrCreate(
+            ['user_id' => auth()->id()],
+            [
+                'provider' => 'pakasir',
+                'merchant_code' => $request->merchant_code,
+                'api_key' => $request->api_key,
+                'mode' => $request->mode,
+                'is_active' => $request->has('is_active') ? 1 : 0
+            ]
+        );
+
+        return redirect()->back()->with('success', 'Konfigurasi Pakasir berhasil disimpan.');
+    }
+
+    public function topupHistory()
+    {
+        $topups = \App\Models\TopupRequest::where('isp_id', auth()->id())
+            ->with('user')
+            ->latest()
+            ->paginate(15);
+            
+        $config = \App\Models\PaymentGatewayConfig::where('user_id', auth()->id())->first();
+            
+        return view('hotsupport.payment_gateway.topup_history', compact('topups', 'config'));
+    }
+
+    public function simulateTopup($id)
+    {
+        $topup = \App\Models\TopupRequest::where('id', $id)
+            ->where('isp_id', auth()->id())
+            ->firstOrFail();
+
+        $pakasir = new \App\Services\PakasirService(auth()->id());
+        $response = $pakasir->simulatePayment($topup->merchant_ref, $topup->amount);
+
+        if (isset($response['success']) && $response['success']) {
+            return redirect()->back()->with('success', 'Simulasi pembayaran berhasil dikirim. Saldo akan segera diproses via webhook.');
+        }
+
+        return redirect()->back()->with('error', 'Gagal simulasi: ' . ($response['message'] ?? 'Unknown Error'));
+    }
+
+    public function protectRouter($id)
+    {
+        $user = User::where('created_by', auth()->id())->findOrFail($id);
+        $mkConfig = MikrotikConfig::where('user_id', $user->id)->first();
+
+        if (!$mkConfig) {
+            return back()->with('error', 'Mitra ini belum memiliki konfigurasi Router.');
+        }
+
+        try {
+            $client = new \RouterOS\Client([
+                'host' => $mkConfig->host,
+                'user' => $mkConfig->user,
+                'pass' => $mkConfig->pass,
+                'port' => (int)($mkConfig->port ?? 8728),
+                'timeout' => 5,
+            ]);
+
+            // Smart Detection: Ask MikroTik for our current session source IP
+            $detectedIp = null;
+            try {
+                $activeUsers = $client->query('/user/active/print')->read();
+                foreach ($activeUsers as $u) {
+                    // Match by username and check if it's an 'api' connection
+                    if (($u['name'] ?? '') == $mkConfig->user && strpos($u['via'] ?? '', 'api') !== false) {
+                        $detectedIp = $u['address'] ?? null;
+                    }
+                }
+            } catch (\Exception $e) {
+                \Log::warning("Could not detect active session IP: " . $e->getMessage());
+            }
+
+            // Get Server Public IPs as fallback
+            $serverIpV4 = @file_get_contents('https://api4.ipify.org') ?: null;
+            $serverIpV6 = @file_get_contents('https://api6.ipify.org') ?: null;
+            
+            $allowedAddresses = array_unique(array_filter([$detectedIp, $serverIpV4, $serverIpV6]));
+            
+            if (empty($allowedAddresses)) {
+                 return back()->with('error', 'Gagal mendeteksi jalur koneksi. Pastikan Router online.');
+            }
+
+            $addressString = implode(',', $allowedAddresses);
+
+            // Grant access to Server IPs for API and API-SSL
+            $services = ['api', 'api-ssl'];
+            foreach ($services as $service) {
+                $query = new \RouterOS\Query('/ip/service/print');
+                $query->where('name', $service);
+                $serviceData = $client->query($query)->read();
+
+                if (!empty($serviceData)) {
+                    $serviceId = $serviceData[0]['.id'];
+                    $updateQuery = new \RouterOS\Query('/ip/service/set');
+                    $updateQuery->add('=.id=' . $serviceId);
+                    $updateQuery->add('=address=' . $addressString);
+                    $updateQuery->add('=disabled=no'); 
+                    $client->query($updateQuery)->read();
+                }
+            }
+            
+            // Mark as protected in DB
+            $mkConfig->update(['is_protected' => true]);
+
+            return back()->with('success', "Proteksi aktif! MikroTik $user->name kini hanya menerima koneksi API dari IP Server ($addressString).");
+
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal proteksi MikroTik: ' . $e->getMessage());
         }
     }
 }

@@ -192,6 +192,7 @@
                         <th class="px-6 py-4 text-right">Voucher Terbuat</th>
                         <th class="px-6 py-4 text-right">Voucher Terjual</th>
                         <th class="px-6 py-4 text-right">Total Pemasukan</th>
+                        <th class="px-6 py-4 text-center">Keamanan</th>
                         <th class="px-6 py-4 text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -206,6 +207,9 @@
                                 <div>
                                     <div class="text-sm font-bold text-slate-800 group-hover:text-blue-600 transition-colors">{{ $owner->name }}</div>
                                     <div class="text-[10px] text-slate-400 font-mono bg-slate-100 px-1.5 py-0.5 rounded inline-block mt-0.5">ID: {{ $owner->id }}</div>
+                                    @if($owner->mitra_id)
+                                        <div class="text-[10px] text-indigo-600 font-mono bg-indigo-50 px-1.5 py-0.5 rounded inline-block mt-0.5 shadow-sm border border-indigo-100" title="Link Pendaftaran"><i class="fas fa-link text-[8px] mr-1"></i>/app/daftar/{{ $owner->mitra_id }}</div>
+                                    @endif
                                 </div>
                             </div>
                         </td>
@@ -232,6 +236,22 @@
                         <td class="px-6 py-4 text-right">
                              <div class="text-sm font-black text-emerald-600">Rp {{ number_format($owner->total_income_manual ?? 0, 0, ',', '.') }}</div>
                         </td>
+                        <td class="px-6 py-4 text-center">
+                            @php
+                                $isProtected = $owner->mikrotikConfigs->first()?->is_protected;
+                            @endphp
+                            @if($isProtected)
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-green-50 text-green-600 text-[10px] font-bold rounded-full shadow-sm border border-green-100" title="MikroTik Protected">
+                                    <i class="fas fa-shield-alt"></i>
+                                    PROTECTED
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 text-slate-400 text-[10px] font-bold rounded-full border border-slate-100" title="MikroTik Unprotected">
+                                    <i class="fas fa-shield-virus"></i>
+                                    OPEN
+                                </span>
+                            @endif
+                        </td>
                         <td class="px-6 py-4">
                             <div class="flex items-center justify-center gap-2">
                                 <a href="{{ route('hotsupport.impersonate', $owner->id) }}" class="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-all active:scale-95 group/btn" title="Login as Mitra">
@@ -239,6 +259,9 @@
                                 </a>
                                 <a href="{{ route('hotsupport.owner.show', $owner->id) }}" class="p-2 bg-slate-100 text-slate-600 hover:bg-slate-800 hover:text-white rounded-xl transition-all active:scale-95 group/btn" title="Detail">
                                     <i class="fas fa-search group-hover/btn:scale-110 transition-transform"></i>
+                                </a>
+                                <a href="{{ route('hotsupport.owner.protect', $owner->id) }}" class="p-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all active:scale-95 group/btn btn-protect" title="Protect API (Block Unauthorized Access)">
+                                    <i class="fas fa-user-shield group-hover/btn:scale-110 transition-transform"></i>
                                 </a>
                                 <a href="{{ route('hotsupport.owner.edit', $owner->id) }}" class="p-2 bg-yellow-50 text-yellow-600 hover:bg-yellow-500 hover:text-white rounded-xl transition-all active:scale-95 group/btn" title="Edit">
                                     <i class="fas fa-edit group-hover/btn:rotate-12 transition-transform"></i>
@@ -255,7 +278,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="py-20 text-center text-slate-400">
+                        <td colspan="8" class="py-20 text-center text-slate-400">
                             <div class="flex flex-col items-center justify-center">
                                 <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 text-slate-300">
                                     <i class="fas fa-folder-open text-2xl"></i>
@@ -281,7 +304,12 @@
                             {{ substr($owner->name, 0, 1) }}
                         </div>
                         <div>
-                            <div class="font-bold text-slate-800">{{ $owner->name }}</div>
+                            <div class="font-bold text-slate-800 flex items-center gap-2">
+                                {{ $owner->name }}
+                                @if($owner->mikrotikConfigs->first()?->is_protected)
+                                    <i class="fas fa-shield-alt text-green-500 text-[10px]" title="Protected"></i>
+                                @endif
+                            </div>
                             <div class="text-xs text-slate-500">{{ $owner->email }}</div>
                         </div>
                     </div>
@@ -304,7 +332,7 @@
                 </div>
 
                 <!-- Action Buttons (Full Width) -->
-                <div class="grid grid-cols-3 gap-2 pt-2">
+                <div class="grid grid-cols-2 gap-2 pt-2">
                     <a href="{{ route('hotsupport.impersonate', $owner->id) }}" class="flex flex-col items-center justify-center gap-1 p-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold active:scale-95 transition-transform">
                         <i class="fas fa-fingerprint text-lg"></i>
                         <span>Login</span>
@@ -313,11 +341,15 @@
                         <i class="fas fa-search text-lg"></i>
                         <span>Detail</span>
                     </a>
+                    <a href="{{ route('hotsupport.owner.protect', $owner->id) }}" class="flex flex-col items-center justify-center gap-1 p-2 bg-indigo-50 text-indigo-600 rounded-xl text-xs font-bold active:scale-95 transition-transform btn-protect">
+                        <i class="fas fa-user-shield text-lg"></i>
+                        <span>Protect</span>
+                    </a>
                     <a href="{{ route('hotsupport.owner.edit', $owner->id) }}" class="flex flex-col items-center justify-center gap-1 p-2 bg-yellow-50 text-yellow-600 rounded-xl text-xs font-bold active:scale-95 transition-transform">
                         <i class="fas fa-edit text-lg"></i>
                         <span>Edit</span>
                     </a>
-                    <form action="{{ route('hotsupport.owner.destroy', $owner->id) }}" method="POST" onsubmit="return confirm('🚨 Hapus Mitra dan seluruh data?')">
+                    <form action="{{ route('hotsupport.owner.destroy', $owner->id) }}" method="POST" class="col-span-2" onsubmit="return confirm('🚨 Hapus Mitra dan seluruh data?')">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="w-full flex flex-col items-center justify-center gap-1 p-2 bg-red-50 text-red-600 rounded-xl text-xs font-bold active:scale-95 transition-transform">
@@ -337,4 +369,39 @@
         
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.btn-protect').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const url = this.getAttribute('href');
+            Swal.fire({
+                title: 'Aktifkan Mode Protect?',
+                text: "Semua akses API di MikroTik akan diblokir kecuali dari server Hotpot ini. Pastikan konfigurasi IP server sudah benar.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#4f46e5',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Aktifkan!',
+                cancelButtonText: 'Batal',
+                reverseButtons: true,
+                backdrop: `rgba(0,0,123,0.4)`
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Memproses...',
+                        text: 'Sedang mengamankan router partner.',
+                        allowOutsideClick: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+                    window.location.href = url;
+                }
+            });
+        });
+    });
+});
+</script>
 @endsection

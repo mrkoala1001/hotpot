@@ -38,7 +38,9 @@
     get filteredUsers() {
         let filtered = this.users.filter(u => 
             (u.name && u.name.toLowerCase().includes(this.search.toLowerCase())) || 
+            (u.password && u.password.toLowerCase().includes(this.search.toLowerCase())) ||
             (u.profile && u.profile.toLowerCase().includes(this.search.toLowerCase())) ||
+            (u.server && u.server.toLowerCase().includes(this.search.toLowerCase())) ||
             (u.comment && u.comment.toLowerCase().includes(this.search.toLowerCase()))
         );
 
@@ -64,6 +66,11 @@
                 <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest flex items-center gap-2">
                     <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
                     MikroTik Hotspot Users: <span class="text-blue-600" x-text="users.length"></span> Total
+                    @if($useRadius)
+                    <span class="ml-4 px-3 py-1 bg-purple-100 text-purple-600 text-[9px] font-black uppercase rounded-full border border-purple-200 animate-pulse">
+                        <i class="fas fa-tower-broadcast mr-1"></i> RADIUS Mode Active
+                    </span>
+                    @endif
                 </p>
             </div>
         </div>

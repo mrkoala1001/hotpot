@@ -54,7 +54,7 @@
                     <h3 class="font-black text-slate-800 uppercase tracking-tight">Import Profiles via CSV</h3>
                     <button @click="importModalOpen = false" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
                 </div>
-                <form action="{{ route('hotsupport.mitra-reseller.profiles.import', $user->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+                <form action="{{ route('hotsupport.mitra-reseller.profiles.import', $user->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4" onsubmit="return showLoading('Mengimpor Profil CSV...')">
                     @csrf
                     <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
                         <p class="text-[10px] font-bold text-indigo-700 leading-relaxed uppercase tracking-widest">
@@ -83,7 +83,7 @@
                     <span x-text="editMode ? 'Update Profile' : 'Buat Profile Baru'"></span>
                 </h3>
                 
-                <form :action="formUrl" method="POST">
+                <form :action="formUrl" method="POST" @submit="showLoading(editMode ? 'Memperbarui Profile...' : 'Menyimpan Profile...')">
                     @csrf
                     <input type="hidden" name="mk_id" x-model="p_id">
                     
@@ -138,7 +138,8 @@
                                 <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400">Shared</th>
                                 <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400">Rate Limit</th>
                                 <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400">Validity</th>
-                                <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400">Harga</th>
+                                <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400">Modal</th>
+                                <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400">Harga Jual</th>
                                 <th class="px-4 py-4 text-[10px] font-black uppercase text-slate-400 text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -149,20 +150,23 @@
                                 <td class="px-4 py-3 text-slate-600 text-sm font-bold">{{ $prof['shared-users'] ?? '-' }}</td>
                                 <td class="px-4 py-3 text-slate-600 text-sm font-bold">{{ $prof['rate-limit'] ?? '-' }}</td>
                                 <td class="px-4 py-3 text-slate-600 text-sm font-bold">{{ $prof['local_metadata']['validity'] ?? $prof['session-timeout'] ?? '1d' }}</td>
+                                <td class="px-4 py-3 text-slate-500 text-sm font-bold">
+                                    Rp {{ number_format($prof['local_metadata']['price'] ?? 0, 0, ',', '.') }}
+                                </td>
                                 <td class="px-4 py-3 text-slate-600 text-sm font-bold text-green-600">
                                     Rp {{ number_format($prof['local_metadata']['selling_price'] ?? 0, 0, ',', '.') }}
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <div class="flex items-center justify-end gap-3">
                                         <button type="button" @click="editProfile({{ json_encode($prof) }})" class="text-xs font-black text-indigo-500 hover:underline">Edit / Lihat</button>
-                                        <a href="{{ route('hotsupport.mitra-reseller.profiles.delete', ['id' => $user->id, 'mk_id' => $prof['.id'], 'name' => $prof['name']]) }}" class="text-xs font-black text-red-500 hover:underline" onclick="return confirm('Apakah Anda yakin ingin menghapus profile ini?')">Hapus</a>
+                                        <button type="button" class="text-xs font-black text-red-500 hover:underline" onclick="deleteMitraProfile('{{ route('hotsupport.mitra-reseller.profiles.delete', ['id' => $user->id, 'mk_id' => $prof['.id'], 'name' => $prof['name']]) }}', '{{ $prof['name'] }}')">Hapus</button>
                                     </div>
                                 </td>
                             </tr>
                             @endforeach
                             @if(empty($profiles))
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-slate-400 font-bold">Mitra belum memiliki profile hotspot.</td>
+                                <td colspan="7" class="px-4 py-8 text-center text-slate-400 font-bold">Mitra belum memiliki profile hotspot.</td>
                             </tr>
                             @endif
                         </tbody>
@@ -172,4 +176,49 @@
         </div>
     </div>
 </div>
+
+<script>
+    function showLoading(titleText) {
+        Swal.fire({
+            title: titleText,
+            html: `Sistem sedang mengirim instruksi ke Router MikroTik Mitra Anda.<br><br>
+                   <span class="text-[11px] text-indigo-600 font-bold bg-indigo-50 px-3 py-2 rounded-lg inline-block border border-indigo-100 mt-2">
+                       <i class="fas fa-shield-alt mr-1"></i> Jangan tutup atau *refresh* halaman ini!
+                   </span>`,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+        return true;
+    }
+
+    function deleteMitraProfile(url, name) {
+        Swal.fire({
+            title: 'Hapus Profil Ini?',
+            html: `Anda akan mencabut profil <b>${name}</b> dari MikroTik Mitra ini secara permanen.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="fas fa-trash"></i> Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Bermutasi...',
+                    html: 'Mohon tunggu sesaat.',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                window.location.href = url;
+            }
+        });
+    }
+</script>
 @endsection

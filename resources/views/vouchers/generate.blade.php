@@ -236,35 +236,7 @@
     </div>
 </div>
 
-<!-- Modal / Overlay Loading -->
-<div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-    <div class="bg-white p-8 md:p-12 rounded-[2.5rem] shadow-2xl text-center max-w-sm w-full mx-4 border border-blue-100 animate-in zoom-in duration-300">
-        <div class="relative w-24 h-24 mx-auto mb-8">
-            <div class="absolute inset-0 rounded-full border-4 border-blue-100"></div>
-            <div class="absolute inset-0 rounded-full border-4 border-t-blue-600 animate-spin"></div>
-            <div class="absolute inset-0 flex items-center justify-center">
-                <i class="fas fa-magic text-blue-600 text-3xl"></i>
-            </div>
-        </div>
-        
-        <h3 class="text-2xl font-black text-slate-800 mb-3">Memproses Voucher</h3>
-        <p class="text-[11px] text-slate-500 font-bold uppercase tracking-widest leading-relaxed mb-8">
-            Jangan tutup atau refresh halaman ini. Sistem sedang mendaftarkan voucher ke dalam Router MikroTik Anda.
-        </p>
-        
-        <div class="pt-6 border-t border-slate-100">
-            <div class="bg-blue-50 rounded-2xl p-4 flex items-center gap-4 text-left">
-                <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-blue-200">
-                    <i class="fas fa-info-circle text-white"></i>
-                </div>
-                <div>
-                    <p class="text-[10px] font-black text-blue-600 uppercase tracking-widest">Peringatan Penting</p>
-                    <p class="text-[10px] text-blue-400 font-bold leading-tight">Untuk jumlah besar (seperti 500+ voucher), proses ini dapat memakan waktu beberapa menit.</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+
 
 <script>
     (function() {
@@ -301,17 +273,32 @@
             return hasMatch ? seconds : (parseInt(time) || 0);
         }
 
+        let routerStatus = 'checking';
+        window.addEventListener('router-status-updated', function(e) {
+            routerStatus = e.detail;
+        });
+
         if (form) {
             form.addEventListener('submit', function(e) {
                 if (isSubmitting) {
                     e.preventDefault();
-                    e.stopPropagation();
+                    return false;
+                }
+
+                if (routerStatus === 'offline') {
+                    Swal.fire({
+                        title: 'Router Offline!',
+                        text: 'MikroTik dalam status offline. Silakan periksa koneksi router sebelum melakukan generate voucher.',
+                        icon: 'error',
+                        confirmButtonColor: '#ef4444'
+                    });
+                    e.preventDefault();
                     return false;
                 }
 
                 const qtyInput = form.querySelector('input[name=qty]');
                 const profileSelect = form.querySelector('select[name=profile]');
-                const timeLimitInput = form.querySelector('input[name=timelimit]');
+                const timeLimitInput = form.querySelector('input[name="timelimit"]');
                 
                 // Basic validation
                 if (!profileSelect.value || parseInt(qtyInput.value) <= 0) {
@@ -319,45 +306,64 @@
                 }
 
                 // CHECK TIMELIMIT VS VALIDITY
-                if (timeLimitInput && timeLimitInput.value) {
-                    const timeLimitSec = parseToSeconds(timeLimitInput.value);
+                if (timeLimitInput && timeLimitInput.value.trim()) {
+                    const timeLimitSec = parseToSeconds(timeLimitInput.value.trim());
                     
                     // Get validity from profiles data (injected via Alpine/Blade)
-                    const profiles = {{ json_encode($profiles) }};
+                    const profiles = {!! json_encode($profiles) !!};
                     const selectedProf = profiles.find(p => p.name === profileSelect.value);
                     const validity = selectedProf && selectedProf.local_metadata ? selectedProf.local_metadata.validity : '';
                     
                     if (validity) {
                         const validitySec = parseToSeconds(validity);
                         if (timeLimitSec > validitySec && validitySec > 0) {
-                            alert('⚠️ Limit Waktu (' + timeLimitInput.value + ') tidak boleh melebihi Masa Aktif Profil (' + validity + ')!');
+                            Swal.fire('Peringatan!', 'Limit Waktu (' + timeLimitInput.value + ') tidak boleh melebihi Masa Aktif Profil (' + validity + ')!', 'warning');
                             e.preventDefault();
                             return false;
                         }
                     }
+                } else if (timeLimitInput && timeLimitInput.value.trim() === '' && !form.__timeLimitConfirmed) {
+                    e.preventDefault();
+                    
+                    Swal.fire({
+                        title: 'Time Limit Kosong',
+                        html: 'Voucher ini akan dibuat <b class="text-orange-600">tanpa batasan durasi</b> penggunaan.',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Tetap Lanjutkan',
+                        cancelButtonText: 'Kembali',
+                        confirmButtonColor: '#2563eb', // blue-600
+                        cancelButtonColor: '#64748b' // slate-500
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            form.__timeLimitConfirmed = true; 
+                            document.getElementById('btnSubmit').click(); // trigger re-submit
+                        } else {
+                            isSubmitting = false;
+                        }
+                    });
+                    return false;
                 }
 
                 isSubmitting = true;
                 
-                // Disable everything
+                // Disable button
                 const btn = document.getElementById('btnSubmit');
-                const btnText = document.getElementById('btnText');
-                const btnLoading = document.getElementById('btnLoading');
-                
                 btn.disabled = true;
                 btn.classList.add('opacity-50', 'pointer-events-none');
-                btnText.classList.add('hidden');
-                btnLoading.classList.remove('hidden');
-                btnLoading.classList.add('flex');
-
-                // Show unclosable overlay
-                const overlay = document.getElementById('loadingOverlay');
-                overlay.classList.remove('hidden');
-                overlay.style.pointerEvents = 'auto'; // Block clicks through overlay
                 
-                // Extra safety: block all pointer events on body
-                document.body.style.pointerEvents = 'none';
-                overlay.style.pointerEvents = 'auto'; // except the overlay (though not needed)
+                // Show SweetAlert2 loading indicator
+                Swal.fire({
+                    title: 'Memproses Voucher',
+                    html: `Sistem sedang mendaftarkan voucher ke dalam Router MikroTik...<br><br>
+                           <span class="text-xs text-blue-600 font-bold bg-blue-50 p-2 rounded-lg inline-block">Jangan tutup atau refresh halaman ini!</span>`,
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
                 
                 return true;
             });

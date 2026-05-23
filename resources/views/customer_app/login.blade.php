@@ -18,46 +18,57 @@
     <div class="w-full max-w-sm">
         <div class="bg-white/95 backdrop-blur-xl rounded-[2.5rem] shadow-2xl border border-white/20 p-8 md:p-10">
             
-            <div class="text-center mb-8">
+            <div class="text-center mb-6">
                 <div class="inline-flex p-4 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-3xl shadow-xl mb-6">
                     <i class="fas fa-mobile-alt text-white text-3xl"></i>
                 </div>
-                <h1 class="text-2xl font-black text-slate-900 tracking-tight">App Pelanggan</h1>
-                <p class="text-slate-500 mt-2 font-medium text-sm">Akses kontrol layanan Anda</p>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Portal Pelanggan</h1>
+                <div class="flex items-center justify-center gap-2 mt-3 text-[10px] font-black uppercase tracking-wider text-indigo-600">
+                    <span class="bg-indigo-50 px-2 py-1 rounded border border-indigo-100">Reseller</span>
+                    <span class="text-indigo-300">•</span>
+                    <span class="bg-indigo-50 px-2 py-1 rounded border border-indigo-100">Member</span>
+                    <span class="text-indigo-300">•</span>
+                    <span class="bg-indigo-50 px-2 py-1 rounded border border-indigo-100">PPPoE</span>
+                </div>
             </div>
 
-            <form method="POST" action="{{ route('customer_app.login.post') }}" class="space-y-5">
+            <form method="POST" action="{{ route('customer_app.login.post') }}" class="space-y-4">
                 @csrf
                 
                 @if (session('error'))
-                    <div class="bg-red-50 text-red-600 p-4 rounded-2xl text-xs font-bold border border-red-100 flex items-center gap-3">
-                        <i class="fas fa-exclamation-circle"></i>
+                    <div class="bg-red-50 text-red-600 p-4 rounded-xl text-xs font-bold border border-red-100 flex items-center gap-3">
+                        <i class="fas fa-exclamation-circle text-lg"></i>
                         <span>{{ session('error') }}</span>
                     </div>
                 @endif
+                
+                <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700 font-medium mb-4 flex gap-3 items-start">
+                    <i class="fas fa-info-circle mt-0.5"></i>
+                    <p>Gunakan <strong>Username & Password App</strong> Anda. Khusus pelanggan <strong>PPPoE/Perumahan</strong>, dapat juga login menggunakan username/password internet (router) Anda.</p>
+                </div>
 
-                <div class="space-y-2">
+                <div class="space-y-2 relative group">
                     <label class="block text-slate-500 text-[10px] font-black uppercase tracking-widest ml-1" for="username">
-                        Username App
+                        Username / ID Akun
                     </label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                            <i class="fas fa-id-card"></i>
+                    <div class="relative transition-all duration-300">
+                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400 group-focus-within:text-indigo-500 transition-colors">
+                            <i class="fas fa-user-circle text-lg"></i>
                         </span>
-                        <input class="w-full bg-slate-100/50 border border-slate-200 rounded-2xl py-4 pl-11 pr-4 text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all placeholder-slate-400 text-sm" 
-                               id="username" type="text" name="username" value="{{ old('username') }}" required autofocus placeholder="Masukkan username app">
+                        <input class="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pl-11 pr-4 text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition-all placeholder-slate-400 text-sm" 
+                               id="username" type="text" name="username" value="{{ old('username') }}" required autofocus placeholder="Masukkan username">
                     </div>
                 </div>
 
-                <div class="space-y-2">
+                <div class="space-y-2 relative group mt-4">
                     <label class="block text-slate-500 text-[10px] font-black uppercase tracking-widest ml-1" for="password">
-                        Password App
+                        Password
                     </label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                            <i class="fas fa-lock"></i>
+                    <div class="relative transition-all duration-300">
+                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400 group-focus-within:text-indigo-500 transition-colors">
+                            <i class="fas fa-lock text-lg"></i>
                         </span>
-                        <input class="w-full bg-slate-100/50 border border-slate-200 rounded-2xl py-4 pl-11 pr-4 text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all placeholder-slate-400 text-sm" 
+                        <input class="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pl-11 pr-4 text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition-all placeholder-slate-400 text-sm tracking-widest" 
                                id="password" type="password" name="password" required placeholder="••••••••">
                     </div>
                 </div>

@@ -7,6 +7,8 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         [x-cloak] { display: none !important; }
     </style>
@@ -109,8 +111,23 @@
                             <a href="{{ route('hotsupport.mitra-reseller.profiles') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('hotsupport.mitra-reseller.profiles') || request()->routeIs('hotsupport.mitra-reseller.profiles.*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
                                 Manage Profile (Voucher)
                             </a>
-                            <a href="{{ route('hotsupport.mitra-reseller.pppoe-profiles') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('hotsupport.mitra-reseller.pppoe-profiles') || request()->routeIs('hotsupport.mitra-reseller.pppoe-profiles.*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
-                                Manage Profile (PPPoE)
+                        </div>
+                    </div>
+
+                    <div x-data="{ open: {{ request()->routeIs('hotsupport.payment-gateway.*') ? 'true' : 'false' }} }" class="space-y-1">
+                        <button @click="open = !open" class="w-full flex items-center justify-between py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('hotsupport.payment-gateway.*') ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white' }}">
+                            <div class="flex items-center">
+                                <i class="fas fa-credit-card mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
+                                <span class="font-medium">Payment Gateway</span>
+                            </div>
+                            <i class="fas fa-chevron-down text-xs transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top.duration.200ms class="space-y-1 pl-11 pr-2">
+                            <a href="{{ route('hotsupport.payment-gateway.index') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('hotsupport.payment-gateway.index') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Konfigurasi
+                            </a>
+                            <a href="{{ route('hotsupport.payment-gateway.topup-history') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('hotsupport.payment-gateway.topup-history') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Riwayat Topup
                             </a>
                         </div>
                     </div>
@@ -154,6 +171,9 @@
                             @endif
                             <a href="{{ route('voucher.distribution') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('voucher.distribution') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
                                 Distribusi
+                            </a>
+                            <a href="{{ route('voucher.tracking') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('voucher.tracking') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Tracking Voucher
                             </a>
                             @if(auth()->user()->role !== 'mitra-reseller')
                             <a href="{{ route('voucher.profiles') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('voucher.profiles') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
@@ -233,6 +253,47 @@
                         </div>
                     </div>
 
+                    <!-- Maps Section -->
+                    <div x-data="{ open: {{ request()->routeIs('maps.*') ? 'true' : 'false' }} }" class="space-y-1">
+                        <button @click="open = !open" class="w-full flex items-center justify-between py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('maps.*') ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white' }}">
+                            <div class="flex items-center">
+                                <i class="fas fa-map-marked-alt mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
+                                <span class="font-medium">Maps Geografis</span>
+                            </div>
+                            <i class="fas fa-chevron-down text-xs transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top.duration.200ms class="space-y-1 pl-11 pr-2">
+                            <a href="{{ route('maps.customer') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('maps.customer') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Map Pelanggan
+                            </a>
+                            <a href="{{ route('maps.odp') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('maps.odp') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Map ODP
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Inventory & ODP Section -->
+                    <div x-data="{ open: {{ request()->routeIs('inventory.*') || request()->routeIs('odp.*') ? 'true' : 'false' }} }" class="space-y-1">
+                        <button @click="open = !open" class="w-full flex items-center justify-between py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('inventory.*') || request()->routeIs('odp.*') ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white' }}">
+                            <div class="flex items-center">
+                                <i class="fas fa-boxes mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
+                                <span class="font-medium">Inventory & ODP</span>
+                            </div>
+                            <i class="fas fa-chevron-down text-xs transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top.duration.200ms class="space-y-1 pl-11 pr-2">
+                            <a href="{{ route('odp.index') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('odp.index') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                List ODP
+                            </a>
+                            <a href="{{ route('inventory.index') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('inventory.index') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Data Inventory
+                            </a>
+                            <a href="{{ route('inventory.categories.index') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('inventory.categories.index') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Kategori Inventory
+                            </a>
+                        </div>
+                    </div>
+
                     <!-- Billing & Sales Menu -->
                     <div x-data="{ open: {{ request()->routeIs('billing.*') ? 'true' : 'false' }} }" class="space-y-1">
                         <button @click="open = !open" class="w-full flex items-center justify-between py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('billing.*') ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white' }}">
@@ -258,6 +319,40 @@
                         </div>
                     </div>
 
+                    <!-- Poster Iklan Menu -->
+                    <div x-data="{ open: {{ request()->routeIs('poster.*') ? 'true' : 'false' }} }" class="space-y-1">
+                        <button @click="open = !open" class="w-full flex items-center justify-between py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('poster.*') ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white' }}">
+                            <div class="flex items-center">
+                                <i class="fas fa-bullhorn mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
+                                <span class="font-medium">Poster Iklan</span>
+                            </div>
+                            <i class="fas fa-chevron-down text-xs transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+                        </button>
+                        <div x-show="open" x-cloak x-transition.origin.top.duration.200ms class="space-y-1 pl-11 pr-2">
+                            <a href="{{ route('poster.index', ['type' => 'banner']) }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->fullUrlIs('*type=banner*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Banner Utama
+                            </a>
+                            <a href="{{ route('poster.index', ['type' => 'program']) }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->fullUrlIs('*type=program*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Program Layanan
+                            </a>
+                            <a href="{{ route('poster.index', ['type' => 'paket']) }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->fullUrlIs('*type=paket*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Paket Eksklusif
+                            </a>
+                            <a href="{{ route('poster.index') }}" class="block py-2 px-3 rounded-md text-sm transition duration-200 hover:bg-slate-700 {{ request()->routeIs('poster.index') && !request()->has('type') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                                Semua Poster
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <a href="{{ route('ticket.index') }}" class="flex items-center py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('ticket.*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                        <i class="fas fa-headset mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
+                        <span class="font-medium">Manajemen Tiket</span>
+                    </a>
+                    
+                    <a href="{{ route('wa_gateway.index') }}" class="flex items-center py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('wa_gateway.*') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
+                        <i class="fab fa-whatsapp mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
+                        <span class="font-medium">WhatsApp Gateway</span>
+                    </a>
                     <a href="{{ route('settings') }}" class="flex items-center py-2.5 px-4 rounded-lg transition duration-200 hover:bg-slate-800 group {{ request()->routeIs('settings') ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white' }}">
                         <i class="fas fa-cog mr-3 w-5 text-center group-hover:scale-110 transition-transform"></i>
                         <span class="font-medium">Settings</span>
@@ -384,6 +479,33 @@
                 </div>
 
                 <div class="flex items-center gap-4 {{ session('impersonated_by') ? 'mt-6' : '' }}">
+                    
+                    <!-- Router Status -->
+                    @if(auth()->check() && in_array(auth()->user()->role, ['owner', 'mitra', 'mitra-reseller']))
+                    <div x-data="{ 
+                        status: 'checking',
+                        fetchStatus() {
+                            fetch('{{ route('api.router-status') }}')
+                                .then(res => res.json())
+                                .then(data => {
+                                    this.status = data.routerStatus === 'Connected' ? 'online' : 'offline';
+                                    window.dispatchEvent(new CustomEvent('router-status-updated', { detail: this.status }));
+                                })
+                                .catch(() => {
+                                    this.status = 'offline';
+                                    window.dispatchEvent(new CustomEvent('router-status-updated', { detail: 'offline' }));
+                                });
+                        }
+                    }" x-init="fetchStatus(); setInterval(() => fetchStatus(), 120000)" class="flex items-center gap-1.5 px-2 py-1 rounded-full bg-slate-50 border border-slate-200">
+                        <div class="relative flex h-2 w-2">
+                            <span :class="status === 'online' ? 'bg-green-400' : (status === 'offline' ? 'bg-red-400' : 'bg-slate-400')" class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"></span>
+                            <span :class="status === 'online' ? 'bg-green-500' : (status === 'offline' ? 'bg-red-500' : 'bg-slate-400')" class="relative inline-flex rounded-full h-2 w-2"></span>
+                        </div>
+                        <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                            <span class="hidden sm:inline">Router:</span> <span x-text="status"></span>
+                        </span>
+                    </div>
+                    @endif
                     
                     <!-- Notification Bell -->
                     @php
@@ -590,78 +712,6 @@
         .fade-in { animation: fadeIn 0.3s ease-in-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     </style>
-    <!-- PWA Install Popup -->
-    <div id="pwa-install-overlay" class="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-6 hidden">
-        <div class="bg-white rounded-[2.5rem] w-full max-w-sm p-8 text-center shadow-2xl animate-in zoom-in duration-300">
-            <div class="w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-3xl mx-auto flex items-center justify-center shadow-xl mb-6">
-                <i class="fas fa-fire text-white text-3xl"></i>
-            </div>
-            <h3 class="text-xl font-black text-slate-900 mb-2">Instal HOT POT App</h3>
-            <p class="text-sm text-slate-500 font-medium leading-relaxed mb-8">Gunakan versi aplikasi untuk pengalaman yang lebih cepat, ringan, dan nyaman.</p>
-            
-            <div class="space-y-3">
-                <button id="btn-pwa-install" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl shadow-lg shadow-indigo-200 transition-all active:scale-95 flex items-center justify-center gap-2">
-                    <i class="fas fa-download"></i>
-                    INSTAL SEKARANG
-                </button>
-                <button id="btn-pwa-close" class="w-full py-4 bg-slate-50 hover:bg-slate-100 text-slate-400 font-black rounded-2xl transition-all active:scale-95">
-                    NANTI SAJA
-                </button>
-            </div>
 
-            <!-- iOS Instructions (Hidden by default) -->
-            <div id="ios-instructions" class="mt-6 p-4 bg-blue-50 rounded-2xl text-[10px] font-bold text-blue-600 leading-relaxed hidden">
-                <p>Klik tombol <i class="fas fa-share-square"></i> (Share) di Safari, lalu pilih <span class="uppercase">"Add to Home Screen"</span> untuk menginstal.</p>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        let deferredPrompt;
-        const overlay = document.getElementById('pwa-install-overlay');
-        const iosInstructions = document.getElementById('ios-instructions');
-        const installBtn = document.getElementById('btn-pwa-install');
-        const closeBtn = document.getElementById('btn-pwa-close');
-
-        // Check if already in standalone mode
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-
-        if (!isStandalone) {
-            window.addEventListener('load', () => {
-                const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-                overlay.classList.remove('hidden');
-                document.body.style.overflow = 'hidden'; // Freeze scrolling
-
-                if (isIOS) {
-                    installBtn.classList.add('hidden');
-                    iosInstructions.classList.remove('hidden');
-                }
-            });
-        }
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-        });
-
-        installBtn.addEventListener('click', async () => {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                const { outcome } = await deferredPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    overlay.classList.add('hidden');
-                    document.body.style.overflow = '';
-                }
-                deferredPrompt = null;
-            } else {
-                alert('Gunakan Chrome untuk versi terbaik atau cek pengaturan browser Anda.');
-            }
-        });
-
-        closeBtn.addEventListener('click', () => {
-            overlay.classList.add('hidden');
-            document.body.style.overflow = ''; // Unfreeze scrolling
-        });
-    </script>
 </body>
 </html>

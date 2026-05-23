@@ -22,7 +22,9 @@
                         <th class="py-3 px-6 text-left">Profile</th>
                         <th class="py-3 px-6 text-left">Template</th>
                         <th class="py-3 px-6 text-right">Qty</th>
+                        <th class="py-3 px-6 text-right">Terjual</th>
                         <th class="py-3 px-6 text-right">Total (Rp)</th>
+                        <th class="py-3 px-6 text-right">Total Terjual (Rp)</th>
                         <th class="py-3 px-6 text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -35,7 +37,12 @@
                             </span>
                         </td>
                         <td class="py-3 px-6 text-left">
-                            <span class="font-mono text-xs bg-gray-100 px-1 rounded text-gray-600">{{ $batch->batch_id }}</span>
+                            <div class="flex items-center space-x-2">
+                                <span class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">{{ $batch->batch_id }}</span>
+                                <button onclick="copyToClipboard('{{ $batch->batch_id }}')" class="text-gray-400 hover:text-blue-500 focus:outline-none transition active:scale-90" title="Copy Batch ID">
+                                    <i class="far fa-copy"></i>
+                                </button>
+                            </div>
                         </td>
                         <td class="py-3 px-6 text-left">
                             <span class="font-bold text-purple-700">{{ $batch->reseller_name ?? 'Admin' }}</span>
@@ -53,21 +60,33 @@
                                 {{ $batch->qty }} pcs
                             </span>
                         </td>
+                        <td class="py-3 px-6 text-right">
+                            <span class="px-2 py-1 rounded {{ $batch->qty_sold > 0 ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-400' }} font-bold">
+                                {{ $batch->qty_sold }} pcs
+                            </span>
+                        </td>
                         <td class="py-3 px-6 text-right font-bold text-green-600">
                             Rp {{ number_format($batch->total_price, 0, ',', '.') }}
+                        </td>
+                        <td class="py-3 px-6 text-right font-bold {{ $batch->total_price_sold > 0 ? 'text-orange-600' : 'text-gray-400' }}">
+                            Rp {{ number_format($batch->total_price_sold, 0, ',', '.') }}
                         </td>
                         <td class="py-3 px-6 text-center">
                             <div class="flex items-center justify-center space-x-2">
                                 <button onclick="openPrintModal('{{ $batch->batch_id }}')" 
-                                   class="bg-yellow-500 hover:bg-yellow-600 text-white px-2 py-1 rounded text-xs font-bold transition inline-flex items-center"
-                                   title="Print">
+                                        class="p-2 bg-blue-100 text-blue-600 rounded hover:bg-blue-200 transition focus:outline-none" title="Print Vouchers">
                                     <i class="fas fa-print"></i>
                                 </button>
-                                <a href="{{ route('voucher.viewBatch', $batch->batch_id) }}" 
-                                   class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded text-xs font-bold transition inline-flex items-center"
-                                   title="Lihat Detail">
+                                <a href="{{ route('voucher.tracking', ['batch_id' => $batch->batch_id]) }}" class="p-2 bg-indigo-100 text-indigo-600 rounded hover:bg-indigo-200 transition focus:outline-none" title="Track Voucher">
+                                    <i class="fas fa-search-location"></i>
+                                </a>
+                                <a href="{{ route('voucher.viewBatch', $batch->batch_id) }}" class="p-2 bg-purple-100 text-purple-600 rounded hover:bg-purple-200 transition focus:outline-none" title="Lihat Detail">
                                     <i class="fas fa-eye"></i>
                                 </a>
+                                <button onclick="syncBatch('{{ $batch->batch_id }}')" 
+                                        class="p-2 bg-green-100 text-green-600 rounded hover:bg-green-200 transition focus:outline-none" title="Sync ke MikroTik">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
                                 @if(auth()->user()->role !== 'mitra-reseller' || session()->has('impersonated_by'))
                                 <button onclick="deleteBatch('{{ $batch->batch_id }}')" 
                                         class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs font-bold transition inline-flex items-center"
@@ -80,7 +99,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" class="py-3 px-6 text-center text-gray-500">
+                        <td colspan="10" class="py-3 px-6 text-center text-gray-500">
                             Belum ada batch voucher yang di-generate. Silakan generate voucher terlebih dahulu.
                         </td>
                     </tr>
@@ -232,6 +251,30 @@
 </div>
 
 <script>
+function copyToClipboard(text) {
+    const shortText = text.substring(0, 14) + '...';
+    navigator.clipboard.writeText(text).then(() => {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: `Batch ID ${shortText} tersalin!`,
+            showConfirmButton: false,
+            timer: 2000
+        });
+    }).catch(err => {
+        console.error('Failed to copy', err);
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'error',
+            title: 'Gagal menyalin Batch ID',
+            showConfirmButton: false,
+            timer: 2000
+        });
+    });
+}
+
 function openPrintModal(batchId) {
     document.getElementById('printModal').classList.remove('hidden');
     document.getElementById('printBatchIdCode').textContent = batchId;
@@ -244,6 +287,55 @@ function openPrintModal(batchId) {
 }
 function closePrintModal() {
     document.getElementById('printModal').classList.add('hidden');
+}
+
+// Sync batch to MikroTik
+function syncBatch(batchId) {
+    Swal.fire({
+        title: 'Sinkronisasi ke MikroTik?',
+        text: 'Data yang tidak terdaftar di MikroTik akan dikirim ulang. Data yang sudah ada tidak akan diubah.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmColor: '#10b981',
+        cancelColor: '#64748b',
+        confirmButtonText: '<i class="fas fa-sync-alt mr-2"></i> Ya, Sinkronkan!',
+        cancelButtonText: 'Batal',
+        customClass: { popup: 'rounded-2xl' }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({
+                title: 'Sedang Sinkronisasi...',
+                text: 'Mohon tunggu sebentar, sistem sedang berkomunikasi dengan MikroTik.',
+                allowOutsideClick: false,
+                didOpen: () => { Swal.showLoading() }
+            });
+
+            fetch(`/voucher/batch/${batchId}/sync`, {
+                method: 'GET',
+                headers: { 
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json' 
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Sinkronisasi Selesai!',
+                        text: data.message,
+                        icon: 'success',
+                        confirmButtonColor: '#4f46e5'
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal!', data.message, 'error');
+                }
+            })
+            .catch(e => {
+                console.error('Error:', e);
+                Swal.fire('Error!', 'Terjadi kesalahan sistem saat sinkronisasi.', 'error');
+            });
+        }
+    });
 }
 
 // Reseller filter
@@ -262,90 +354,106 @@ document.getElementById('resellerFilter').addEventListener('change', function() 
 
 // Delete batch
 function deleteBatch(batchId) {
-    if (!confirm('Yakin ingin menghapus batch ini? Semua voucher dalam batch akan dihapus dari MikroTik dan database.')) {
-        return;
-    }
-    
-    fetch(`/voucher/batch/${batchId}`, {
-        method: 'DELETE',
-        headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Content-Type': 'application/json'
+    Swal.fire({
+        title: 'Hapus Batch Ini?',
+        text: 'Voucher dalam batch akan terhapus permanen dari Database dan MikroTik!',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmColor: '#ef4444', 
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: '<i class="fas fa-trash"></i> Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        background: '#ffffff',
+        customClass: {
+            popup: 'rounded-2xl',
+            title: 'text-slate-800 font-bold'
         }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert(data.message);
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({
+                title: 'Sedang memproses...',
+                text: 'Mohon tunggu, menghapus ratusan data bisa memakan waktu.',
+                allowOutsideClick: false,
+                didOpen: () => { Swal.showLoading() }
+            });
+            fetch(`/voucher/batch/${batchId}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Terhapus!',
+                        text: data.message,
+                        icon: 'success',
+                        confirmButtonColor: '#4f46e5'
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Error!', data.message, 'error');
+                }
+            }).catch(error => Swal.fire('Error!', error.toString(), 'error'));
         }
-    })
-    .catch(error => {
-        alert('Error: ' + error);
     });
 }
 
 // Delete distribution
 function deleteDistribution(resellerId, profile) {
-    if (!confirm(`Yakin ingin menghapus semua voucher profile "${profile}" untuk reseller ini?`)) {
-        return;
-    }
-    
-    fetch('/voucher/distribution/delete', {
-        method: 'DELETE',
-        headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            reseller_id: resellerId,
-            profile: profile
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert(data.message);
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
+    Swal.fire({
+        title: 'Hapus Semua Voucher?',
+        html: `Seluruh voucher profile <b>${profile}</b> untuk Reseller ini akan ikut dihapus.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Hapus',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({ title: 'Memproses...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            fetch('/voucher/distribution/delete', {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reseller_id: resellerId, profile: profile })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) Swal.fire('Berhasil', data.message, 'success').then(()=>location.reload());
+                else Swal.fire('Gagal!', data.message, 'error');
+            }).catch(e => Swal.fire('Error!', e.toString(), 'error'));
         }
-    })
-    .catch(error => {
-        alert('Error: ' + error);
     });
 }
 
 // Mark as paid
 function markPaid(resellerId, profile) {
-    if (!confirm('Tandai distribusi ini sebagai LUNAS?')) {
-        return;
-    }
-    
-    fetch('/voucher/distribution/mark-paid', {
-        method: 'POST',
-        headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            reseller_id: resellerId,
-            profile: profile
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert(data.message);
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
+    Swal.fire({
+        title: 'Tandai Lunas?',
+        text: 'Catatan keuangan akan dianggap selesai/lunas untuk paket ini.',
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonColor: '#10b981', // emerald-500
+        cancelButtonColor: '#64748b',
+        confirmButtonText: '<i class="fas fa-check"></i> Ya, Lunas',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({ title: 'Menyimpan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            fetch('/voucher/distribution/mark-paid', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reseller_id: resellerId, profile: profile })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) Swal.fire('Berhasil', data.message, 'success').then(()=>location.reload());
+                else Swal.fire('Gagal!', data.message, 'error');
+            }).catch(e => Swal.fire('Error!', e.toString(), 'error'));
         }
-    })
-    .catch(error => {
-        alert('Error: ' + error);
     });
 }
 </script>

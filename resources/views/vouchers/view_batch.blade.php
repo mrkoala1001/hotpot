@@ -6,9 +6,13 @@
 @section('content')
 <div class="max-w-7xl mx-auto">
     <div class="mb-4">
-        <a href="{{ route('voucher.distribution') }}" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded inline-flex items-center">
+        <a href="{{ route('voucher.distribution') }}" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded inline-flex items-center shadow-sm transition-all hover:scale-105 active:scale-95">
             <i class="fas fa-arrow-left mr-2"></i> Kembali
         </a>
+        <button onclick="syncBatch('{{ $batchId }}')" 
+           class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded inline-flex items-center shadow-md transition-all hover:scale-105 active:scale-95 ml-2 focus:outline-none">
+            <i class="fas fa-sync-alt mr-2"></i> Sync ke MikroTik
+        </button>
     </div>
     
     <div class="bg-white shadow-md rounded-lg overflow-hidden border-t-4 border-blue-500">
@@ -80,4 +84,48 @@
         </div>
     </div>
 </div>
+
+<script>
+function syncBatch(batchId) {
+    Swal.fire({
+        title: 'Sinkronisasi ke MikroTik?',
+        text: 'Data yang tidak terdaftar di MikroTik akan dikirim ulang. Data yang sudah ada tidak akan diubah.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmColor: '#10b981',
+        cancelColor: '#64748b',
+        confirmButtonText: '<i class="fas fa-sync-alt mr-2"></i> Ya, Sinkronkan!',
+        cancelButtonText: 'Batal',
+        customClass: { popup: 'rounded-2xl' }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({
+                title: 'Sedang Sinkronisasi...',
+                text: 'Sistem sedang berkomunikasi dengan MikroTik.',
+                allowOutsideClick: false,
+                didOpen: () => { Swal.showLoading() }
+            });
+
+            fetch(`/voucher/batch/${batchId}/sync`, {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Berhasil!',
+                        text: data.message,
+                        icon: 'success',
+                        confirmButtonColor: '#4f46e5'
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal!', data.message, 'error');
+                }
+            })
+            .catch(e => Swal.fire('Error!', e.toString(), 'error'));
+        }
+    });
+}
+</script>
 @endsection

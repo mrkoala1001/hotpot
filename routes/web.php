@@ -146,6 +146,7 @@ Route::domain('hotpot.depootcom.com')->group(function () {
              Route::get('/owner/{id}/edit', [HotSupportController::class, 'editOwner'])->name('owner.edit');
              Route::put('/owner/{id}', [HotSupportController::class, 'updateOwner'])->name('owner.update');
              Route::get('/owner/{id}', [HotSupportController::class, 'show'])->name('owner.show');
+             Route::get('/owner/{id}/protect', [HotSupportController::class, 'protectRouter'])->name('owner.protect');
              Route::delete('/owner/{id}', [HotSupportController::class, 'destroyOwner'])->name('owner.destroy');
              
              // Router Management (Admin side)
@@ -174,6 +175,12 @@ Route::domain('hotpot.depootcom.com')->group(function () {
              Route::post('/mitra-reseller/pppoe-profiles/{id}', [HotSupportController::class, 'storeMitraResellerPppoeProfile'])->name('mitra-reseller.pppoe-profiles.store');
              Route::post('/mitra-reseller/pppoe-profiles/{id}/update', [HotSupportController::class, 'updateMitraResellerPppoeProfile'])->name('mitra-reseller.pppoe-profiles.update');
              Route::get('/mitra-reseller/pppoe-profiles/{id}/delete', [HotSupportController::class, 'deleteMitraResellerPppoeProfile'])->name('mitra-reseller.pppoe-profiles.delete');
+
+             // Payment Gateway Management
+             Route::get('/payment-gateway', [HotSupportController::class, 'paymentGatewayIndex'])->name('payment-gateway.index');
+             Route::post('/payment-gateway', [HotSupportController::class, 'paymentGatewayUpdate'])->name('payment-gateway.update');
+             Route::get('/payment-gateway/topup-history', [HotSupportController::class, 'topupHistory'])->name('payment-gateway.topup-history');
+             Route::post('/payment-gateway/simulate/{id}', [HotSupportController::class, 'simulateTopup'])->name('payment-gateway.simulate');
 
              // Report & Ticketing System
              Route::get('/tickets', [HotSupportController::class, 'ticketIndex'])->name('tickets.index');
@@ -215,10 +222,14 @@ Route::domain('hotpot.depootcom.com')->group(function () {
                 Route::get('/sold/export', [VoucherController::class, 'exportSold'])->name('sold.export');
                 
                 Route::get('/distribution', [VoucherController::class, 'distribution'])->name('distribution');
+                Route::get('/tracking', [VoucherController::class, 'tracking'])->name('tracking');
                 Route::get('/print/{batchId}', [VoucherController::class, 'printBatch'])->name('printBatch');
                 
                 // Batch actions
                 Route::get('/batch/{batchId}/view', [VoucherController::class, 'viewBatch'])->name('viewBatch');
+                Route::get('/batch/{batchId}/sync', [VoucherController::class, 'syncBatchToMikrotik'])->name('syncBatch');
+                Route::post('/batch/{batchId}/update-limit', [VoucherController::class, 'updateBatchLimit'])->name('batch.updateLimit');
+                Route::post('/batch/{batchId}/update-profile', [VoucherController::class, 'updateBatchProfile'])->name('batch.updateProfile');
                 Route::delete('/batch/{batchId}', [VoucherController::class, 'deleteBatch'])->name('deleteBatch');
                 
                 // Distribution actions
@@ -262,6 +273,45 @@ Route::domain('hotpot.depootcom.com')->group(function () {
                 Route::get('/delete/{id}', [CustomerController::class, 'delete'])->name('delete');
             });
 
+            // Maps Routes
+            Route::prefix('maps')->name('maps.')->group(function () {
+                Route::get('/customer', [\App\Http\Controllers\MapController::class, 'customerMap'])->name('customer');
+                Route::get('/odp', [\App\Http\Controllers\MapController::class, 'odpMap'])->name('odp');
+            });
+
+            // ODP Routes
+            Route::prefix('odp')->name('odp.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\OdpController::class, 'index'])->name('index');
+                Route::post('/', [\App\Http\Controllers\OdpController::class, 'store'])->name('store');
+                Route::delete('/{id}', [\App\Http\Controllers\OdpController::class, 'destroy'])->name('destroy');
+            });
+
+            // Inventory Routes
+            Route::prefix('inventory')->name('inventory.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\InventoryController::class, 'index'])->name('index');
+                Route::post('/', [\App\Http\Controllers\InventoryController::class, 'store'])->name('store');
+                Route::delete('/{id}', [\App\Http\Controllers\InventoryController::class, 'destroy'])->name('destroy');
+                
+                Route::get('/categories', [\App\Http\Controllers\InventoryController::class, 'categories'])->name('categories.index');
+                Route::post('/categories', [\App\Http\Controllers\InventoryController::class, 'storeCategory'])->name('categories.store');
+                Route::delete('/categories/{id}', [\App\Http\Controllers\InventoryController::class, 'destroyCategory'])->name('categories.destroy');
+            });
+
+            // Poster Routes
+            Route::prefix('poster')->name('poster.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\PosterController::class, 'index'])->name('index');
+                Route::post('/', [\App\Http\Controllers\PosterController::class, 'store'])->name('store');
+                Route::delete('/{id}', [\App\Http\Controllers\PosterController::class, 'destroy'])->name('destroy');
+            });
+
+            // Ticket Management Routes
+            Route::prefix('ticket')->name('ticket.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\TicketController::class, 'index'])->name('index');
+                Route::post('/', [\App\Http\Controllers\TicketController::class, 'store'])->name('store');
+                Route::post('/{id}/status', [\App\Http\Controllers\TicketController::class, 'updateStatus'])->name('status');
+                Route::delete('/{id}', [\App\Http\Controllers\TicketController::class, 'destroy'])->name('destroy');
+            });
+
             // Billing & Settings
             Route::prefix('billing')->name('billing.')->group(function () {
                 Route::get('/', [BillingController::class, 'index'])->name('index');
@@ -299,6 +349,23 @@ Route::domain('hotpot.depootcom.com')->group(function () {
                 Route::put('/{id}', [ResellerController::class, 'update'])->name('update');
                 Route::delete('/{id}', [ResellerController::class, 'destroy'])->name('destroy');
             });
+
+            // Customer Management Exports
+            Route::get('/customer/export/excel/{type?}', [CustomerController::class, 'exportExcel'])->name('customer.export.excel');
+            Route::get('/customer/export/pdf/{type?}', [CustomerController::class, 'exportPdf'])->name('customer.export.pdf');
+            Route::get('/customer/export/wa-csv/{type?}', [CustomerController::class, 'exportWaCsv'])->name('customer.export.wa_csv');
+
+            // WhatsApp Gateway Settings
+            Route::get('/wa-gateway', [\App\Http\Controllers\WaGatewayController::class, 'index'])->name('wa_gateway.index');
+            Route::post('/wa-gateway', [\App\Http\Controllers\WaGatewayController::class, 'update'])->name('wa_gateway.update');
+            Route::post('/wa-gateway/test', [\App\Http\Controllers\WaGatewayController::class, 'testConnection'])->name('wa_gateway.test');
+            Route::get('/wa-gateway/send-billing/{id}', [\App\Http\Controllers\WaGatewayController::class, 'sendBilling'])->name('wa_gateway.send_billing');
+            Route::post('/wa-gateway/broadcast', [\App\Http\Controllers\WaGatewayController::class, 'sendBroadcast'])->name('wa_gateway.send_broadcast');
+
+            // Reseller Topup (Self)
+            Route::get('/topup', [\App\Http\Controllers\Reseller\TopupController::class, 'index'])->name('reseller.topup.index');
+            Route::post('/topup', [\App\Http\Controllers\Reseller\TopupController::class, 'store'])->name('reseller.topup.store');
+            Route::get('/topup/{reference}', [\App\Http\Controllers\Reseller\TopupController::class, 'show'])->name('reseller.topup.show');
 
             // Settings
             Route::get('/settings', [SettingController::class, 'index'])->name('settings');
@@ -376,6 +443,7 @@ Route::prefix('app')->group(function () {
 
     Route::middleware('customer_app')->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'index'])->name('customer_app.dashboard');
+        Route::get('/promo/{id}', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'showPromo'])->name('customer_app.promo.show');
         
         // Reseller Special Routes
         Route::get('/vouchers', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'vouchers'])->name('customer_app.reseller.vouchers');
@@ -385,17 +453,25 @@ Route::prefix('app')->group(function () {
         Route::delete('/distribution/batch/{batchId}', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'deleteBatch'])->name('customer_app.reseller.batch.delete');
         Route::get('/active-users', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'activeUsers'])->name('customer_app.reseller.active');
         Route::get('/transactions', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'transactions'])->name('customer_app.reseller.transactions');
+        Route::get('/balance-logs', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'balanceLogs'])->name('customer_app.reseller.balance_logs');
         Route::get('/profile', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'profile'])->name('customer_app.reseller.profile');
         Route::post('/profile', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'updateProfile'])->name('customer_app.reseller.profile.update');
-        Route::get('/balance-history', [\App\Http\Controllers\CustomerApp\DashboardController::class, 'balanceLogs'])->name('customer_app.reseller.balance_logs');
-        Route::get('/topup', [\App\Http\Controllers\CustomerApp\TopupController::class, 'index'])->name('customer_app.reseller.topup');
-        Route::post('/topup', [\App\Http\Controllers\CustomerApp\TopupController::class, 'store'])->name('customer_app.reseller.topup.store');
-        Route::get('/topup/finish', [\App\Http\Controllers\CustomerApp\TopupController::class, 'finish'])->name('customer_app.reseller.topup.finish');
+        
+        // Topup Routes
+        Route::get('/topup', [\App\Http\Controllers\CustomerApp\TopupController::class, 'index'])->name('customer_app.topup.index');
+        Route::post('/topup', [\App\Http\Controllers\CustomerApp\TopupController::class, 'store'])->name('customer_app.topup.store');
+        Route::get('/topup/{reference}', [\App\Http\Controllers\CustomerApp\TopupController::class, 'show'])->name('customer_app.topup.show');
+
+        // Ticket / Report Routes
+        Route::get('/tickets', [\App\Http\Controllers\CustomerApp\ReportController::class, 'index'])->name('customer_app.tickets');
+        Route::get('/tickets/create', [\App\Http\Controllers\CustomerApp\ReportController::class, 'create'])->name('customer_app.tickets.create');
+        Route::post('/tickets', [\App\Http\Controllers\CustomerApp\ReportController::class, 'store'])->name('customer_app.tickets.store');
     });
 });
 
-// Pakasir Callback (Must be outside auth and excluded from CSRF)
+// Payment Callbacks (Outside Auth, Exclude from CSRF)
 Route::post('/pakasir/callback', [\App\Http\Controllers\CustomerApp\TopupController::class, 'callback'])->name('pakasir.callback');
+Route::post('/topup/callback', [\App\Http\Controllers\TopupCallbackController::class, 'handle'])->name('tripay.callback');
 
 Route::domain('www.hotpot.depootcom.com')->group(function () {
     Route::get('/{any?}', function($any = '') { 

@@ -26,16 +26,49 @@
 @endphp
 
 <div x-data="dashboardStats({{ json_encode($statsData) }})">
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
         <div class="flex items-center gap-3">
             <div class="w-1.5 h-8 bg-blue-600 rounded-full"></div>
             <h2 class="text-2xl font-black text-slate-800 tracking-tight">Pemasukan & Status Router</h2>
+            <button @click="showNominal = !showNominal" class="ml-1 p-2 bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-600 rounded-xl transition active:scale-95" :title="showNominal ? 'Sembunyikan Nominal' : 'Tampilkan Nominal'">
+                <i class="fas" :class="showNominal ? 'fa-eye-slash' : 'fa-eye'"></i>
+            </button>
         </div>
         <a href="{{ route('report.form') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 hover:bg-black text-white font-bold rounded-xl shadow-lg transition-all active:scale-95 group">
             <i class="fas fa-paper-plane text-blue-400 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform"></i> 
             <span>Report to Mr. Koala</span>
         </a>
     </div>
+
+    @if(in_array(auth()->user()->role, ['owner', 'mitra-reseller', 'mitra']))
+    <div class="mb-8 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-white text-indigo-600 rounded-full flex items-center justify-center text-xl shrink-0 shadow-sm border border-indigo-100">
+                <i class="fas fa-link"></i>
+            </div>
+            <div>
+                <h4 class="font-black text-slate-800 leading-tight">Link Portal Registrasi Pelanggan</h4>
+                @if(auth()->user()->mitra_id)
+                    <p class="text-slate-600 text-xs font-medium mt-1">Bagikan tautan ini kepada calon pelanggan Anda untuk registrasi mandiri.</p>
+                @else
+                    <p class="text-rose-600 font-bold text-xs mt-1"><i class="fas fa-exclamation-triangle mr-1"></i> Anda belum dibuatkan ID Referral. Hubungi Admin/ISP Utama!</p>
+                @endif
+            </div>
+        </div>
+        
+        @if(auth()->user()->mitra_id)
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <div class="relative w-full md:w-80">
+                    <input type="text" readonly value="{{ url('/app/daftar/' . auth()->user()->mitra_id) }}" class="bg-white border-2 border-indigo-100 text-indigo-700 font-mono font-bold text-xs rounded-xl pl-4 pr-10 py-3 w-full focus:outline-none focus:border-indigo-300" id="mitraLinkUrl">
+                    <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-300 text-xs"><i class="fas fa-globe"></i></div>
+                </div>
+                <button onclick="navigator.clipboard.writeText(document.getElementById('mitraLinkUrl').value); this.innerHTML='<i class=\'fas fa-check mr-1\'></i> Disalin'; setTimeout(() => this.innerHTML='<i class=\'fas fa-copy mr-1\'></i> Salin', 2000)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl font-bold shadow-md shadow-indigo-200 transition active:scale-95 whitespace-nowrap text-xs">
+                    <i class="fas fa-copy mr-1"></i> Salin
+                </button>
+            </div>
+        @endif
+    </div>
+    @endif
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
         @if(auth()->user()->role === 'mitra-reseller')
@@ -55,8 +88,7 @@
                     </div>
                 </div>
                 <div class="relative z-10">
-                    <p class="text-2xl sm:text-3xl font-black" style="word-break: break-word;">
-                        Rp {{ number_format($resellerProfile ? $resellerProfile->balance : 0, 0, ',', '.') }}
+                    <p class="text-2xl sm:text-3xl font-black" style="word-break: break-word;" x-text="formatRupiah({{ $resellerProfile ? $resellerProfile->balance : 0 }})">
                     </p>
                 </div>
             </div>
@@ -237,7 +269,9 @@
     document.addEventListener('alpine:init', () => {
         Alpine.data('dashboardStats', (initialStats) => ({
             stats: initialStats,
+            showNominal: false,
             formatRupiah(number) {
+                if (!this.showNominal) return 'Rp ••••••••';
                 return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(number).replace('Rp', 'Rp ');
             },
             init() {

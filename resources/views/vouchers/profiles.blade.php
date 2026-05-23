@@ -81,12 +81,12 @@
                                 </button>
 
                                 <!-- Delete Button -->
-                                <a href="{{ route('voucher.deleteProfile', ['id' => $prof['.id'], 'name' => $prof['name']]) }}"
-                                   onclick="return confirm('Hapus profil {{ $prof['name'] }}?')"
+                                <button type="button"
+                                   onclick="deleteProfile('{{ route('voucher.deleteProfile', ['id' => $prof['.id'], 'name' => $prof['name']]) }}', '{{ $prof['name'] }}')"
                                    class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs font-bold transition inline-flex items-center"
                                    title="Delete">
                                     <i class="fas fa-trash"></i>
-                                </a>
+                                </button>
                                 @endif
                             </div>
                         </td>
@@ -130,7 +130,7 @@
                 </div>
             </div>
 
-            <form action="{{ route('voucher.storeProfile') }}" method="POST" class="space-y-4">
+            <form action="{{ route('voucher.storeProfile') }}" method="POST" class="space-y-4" onsubmit="return showProfileLoading(this, 'Menambahkan Profil...')">
                 @csrf
                 <div class="grid grid-cols-2 gap-4">
                     <div>
@@ -259,7 +259,7 @@
                 </div>
             </div>
 
-            <form action="{{ route('voucher.updateProfile') }}" method="POST" class="space-y-4">
+            <form action="{{ route('voucher.updateProfile') }}" method="POST" class="space-y-4" onsubmit="return showProfileLoading(this, 'Memperbarui Profil...')">
                 @csrf
                 <input type="hidden" name="id" x-model="editData.id">
                 <input type="hidden" name="name" x-model="editData.name">
@@ -318,4 +318,50 @@
     </div>
     @endif
 </div>
+
+<script>
+    function showProfileLoading(form, titleText) {
+        Swal.fire({
+            title: titleText,
+            html: `Sistem sedang mengirim data dan menanamkan script ke Router MikroTik Anda.<br><br>
+                   <span class="text-[11px] text-blue-600 font-bold bg-blue-50 px-3 py-2 rounded-lg inline-block border border-blue-100 mt-2">
+                       <i class="fas fa-shield-alt mr-1"></i> Jangan tutup halaman ini sampai selesai!
+                   </span>`,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+        return true;
+    }
+
+    function deleteProfile(deleteUrl, profileName) {
+        Swal.fire({
+            title: 'Hapus Profil Ini?',
+            html: `Anda akan menghapus profil <b>${profileName}</b> dari MikroTik Anda.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="fas fa-trash"></i> Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Menghapus Profil...',
+                    html: 'Mohon tunggu, menghapus dari Database dan MikroTik.',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                window.location.href = deleteUrl;
+            }
+        });
+    }
+</script>
+
 @endsection

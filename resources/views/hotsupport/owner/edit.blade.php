@@ -39,6 +39,14 @@
             </div>
 
             <div class="mb-4">
+                <label class="block text-gray-700 text-sm font-bold mb-2" for="mitra_id">
+                    ID Referral Pendaftaran (Unik)
+                </label>
+                <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline bg-amber-50" id="mitra_id" type="text" name="mitra_id" value="{{ $owner->mitra_id }}" placeholder="Contoh: AGEN-JS" required>
+                <p class="text-xs text-amber-600 mt-1 font-bold"><i class="fas fa-info-circle"></i> URL: hotpot.depootcom.com/app/daftar/{{ $owner->mitra_id ?? '{ID}' }}</p>
+            </div>
+
+            <div class="mb-4">
                 <label class="block text-gray-700 text-sm font-bold mb-2" for="password">
                     Password Baru
                 </label>

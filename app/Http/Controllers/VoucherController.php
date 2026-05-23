@@ -213,6 +213,8 @@ class VoucherController extends Controller
         }
 
         $totalProcessed = 0;
+        $totalPushed = 0;
+        $totalFailedPush = 0;
         $chunkSize = 100; // Process 100 vouchers at a time
 
         \Log::info("Starting chunked voucher generation", ['qty' => $qty, 'chunk_size' => $chunkSize]);
@@ -220,17 +222,14 @@ class VoucherController extends Controller
         for ($i = 0; $i < $qty; $i += $chunkSize) {
             $currentChunkSize = min($chunkSize, $qty - $i);
             $dbDataChunk = [];
-            $mkScriptChunk = "";
+            $chunkPushed = 0;
+            $chunkFailed = 0;
 
             for ($j = 0; $j < $currentChunkSize; $j++) {
                 $code = $this->generateCode($userLength, $prefix, $charSet);
                 $pass = ($userMode == 'up') ? $code : $this->generateCode($userLength, '', $charSet);
 
-                // Build MikroTik Command
-                $cmd = "/ip hotspot user add server=\"$server\" name=\"$code\" password=\"$pass\" profile=\"$profileName\" comment=\"$comment\"";
-                if ($timeLimit) $cmd .= " limit-uptime=\"$timeLimit\"";
-                if ($dataLimit) $cmd .= " limit-bytes-total=\"$dataLimit\"";
-                $mkScriptChunk .= $cmd . ";\n";
+
 
                 // Build DB Record
                 $dbDataChunk[] = [
@@ -256,6 +255,13 @@ class VoucherController extends Controller
 
             try {
                 // 1. Send Chunk to MikroTik (Skip if using RADIUS)
+                \Log::info("Processing voucher chunk", [
+                    'count' => count($dbDataChunk),
+                    'use_radius' => $useRadius,
+                    'has_client' => !!$client,
+                    'mikrotik_host' => $client ? MikrotikConfig::where('user_id', auth()->id())->first()->host : 'N/A'
+                ]);
+
                 if (!$useRadius && $client) {
                     foreach ($dbDataChunk as $u) {
                         try {
@@ -268,11 +274,32 @@ class VoucherController extends Controller
                             if (!empty($u['timelimit'])) $cmd->equal('limit-uptime', $u['timelimit']);
                             if (!empty($u['datalimit'])) $cmd->equal('limit-bytes-total', $u['datalimit']);
                             
-                            $client->query($cmd)->read();
+                            $response = $client->query($cmd)->read();
+                            
+                            $failedThisOne = false;
+                            foreach($response as $res) {
+                                if (isset($res['!trap'])) {
+                                    $failedThisOne = true;
+                                    \Log::error("Failed to add user to MikroTik (Trap)", ['user' => $u['username'], 'error' => $res['message'] ?? 'Unknown']);
+                                    break;
+                                }
+                            }
+
+                            if (!$failedThisOne) {
+                                $chunkPushed++;
+                            } else {
+                                $chunkFailed++;
+                            }
                         } catch (\Exception $e) {
-                            \Log::error("Failed to add user to MikroTik", ['user' => $u['username'], 'error' => $e->getMessage()]);
+                            $chunkFailed++;
+                            \Log::error("Failed to add user to MikroTik (Exception)", ['user' => $u['username'], 'error' => $e->getMessage()]);
                         }
                     }
+                }
+
+                // If NOT in RADIUS mode and ALL attempts in this chunk failed, stop here
+                if (!$useRadius && $client && $chunkPushed === 0 && $currentChunkSize > 0) {
+                     return back()->with('error', "Gagal total saat mengirim data ke MikroTik. Silakan periksa koneksi Router atau Profile terdaftar. Tidak ada voucher yang disimpan.")->withInput();
                 }
 
                 // 2. Insert Chunk to Database (Using transaction for safety)
@@ -281,7 +308,9 @@ class VoucherController extends Controller
                 });
                 
                 $totalProcessed += $currentChunkSize;
-                \Log::info("Chunk processed", ['count' => $totalProcessed]);
+                $totalPushed += $chunkPushed;
+                $totalFailedPush += $chunkFailed;
+                \Log::info("Chunk processed", ['count' => $totalProcessed, 'pushed' => $totalPushed, 'failed' => $totalFailedPush]);
 
             } catch (Exception $e) {
                 \Log::error("Chunk failed at offset $i", ['error' => $e->getMessage()]);
@@ -308,11 +337,95 @@ class VoucherController extends Controller
             }
         }
 
+            $msg = "Voucher {$batchId} sejumlah {$totalProcessed} Berhasil di generate.";
+            if ($totalFailedPush > 0) {
+                $msg .= " Namun, {$totalFailedPush} voucher GAGAL dikirim ke MikroTik (Cek Log).";
+            } elseif ($totalPushed > 0) {
+                $msg .= " Semua voucher ({$totalPushed}) berhasil dikirim ke MikroTik.";
+            }
+
             return redirect()->route('voucher.distribution')
-                ->with('success', "Voucher {$batchId} sejumlah {$totalProcessed} Berhasil di generate");
+                ->with('success', $msg);
         } finally {
             \Illuminate\Support\Facades\Cache::forget($lockKey);
         }
+    }
+
+    public function syncBatchToMikrotik($batchId)
+    {
+        $userId = auth()->id();
+        $vouchers = BillingHistory::where('batch_id', $batchId)
+            ->where('user_id', $userId)
+            ->get();
+
+        if ($vouchers->isEmpty()) {
+            return back()->with('error', 'Batch tidak ditemukan atau tidak memiliki voucher.');
+        }
+
+        $client = $this->getClient();
+        $host = MikrotikConfig::where('user_id', $userId)->first()->host ?? 'Unknown';
+        if (!$client) {
+            return back()->with('error', 'Gagal terhubung ke MikroTik Router (' . $host . ').');
+        }
+
+        \Log::info("Manual Sync Started", ['batch_id' => $batchId, 'host' => $host, 'user_id' => $userId]);
+
+        $success = 0;
+        $failed = 0;
+        $alreadyExists = 0;
+
+        foreach ($vouchers as $v) {
+            try {
+                $cmd = new \RouterOS\Query('/ip/hotspot/user/add');
+                $cmd->equal('name', $v->username ?? $v->voucher_code);
+                $cmd->equal('password', $v->password);
+                $cmd->equal('profile', $v->profile);
+                $cmd->equal('server', $v->server ?? 'all');
+                $cmd->equal('comment', $v->comment ?? "Sync: $batchId");
+                if ($v->timelimit) $cmd->equal('limit-uptime', $v->timelimit);
+                if ($v->datalimit) $cmd->equal('limit-bytes-total', $v->datalimit);
+
+                $response = $client->query($cmd)->read();
+                
+                // Detailed check of MikroTik response
+                $failedThisOne = false;
+                foreach($response as $res) {
+                    if (isset($res['!trap'])) {
+                        $errorMsg = $res['message'] ?? 'Unknown MikroTik Error';
+                        if (str_contains($errorMsg, 'already exists')) {
+                            $alreadyExists++;
+                        } else {
+                            $failed++;
+                            \Log::error("MikroTik Trap for {$v->username} on {$host}: " . $errorMsg);
+                        }
+                        $failedThisOne = true;
+                        break;
+                    }
+                }
+
+                if (!$failedThisOne) {
+                    $success++;
+                }
+
+            } catch (\Exception $e) {
+                $failed++;
+                \Log::error("Sync Exception for user {$v->username} on {$host}: " . $e->getMessage());
+            }
+        }
+
+        $msg = "Sinkronisasi Batch {$batchId} ke Router ({$host}) Selesai. ";
+        $msg .= "Berhasil: {$success}, Sudah Ada: {$alreadyExists}";
+        if ($failed > 0) $msg .= ", Gagal: {$failed} (Cek Log)";
+
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'details' => compact('success', 'failed', 'alreadyExists')
+            ]);
+        }
+
+        return back()->with('success', $msg);
     }
 
     // --- Voucher List Module ---
@@ -366,7 +479,7 @@ class VoucherController extends Controller
         $users = $data['users'] ?? [];
         $profiles = $data['profiles'] ?? [];
         
-        return view('vouchers.list', compact('users', 'profiles'));
+        return view('vouchers.list', compact('users', 'profiles', 'useRadius'));
     }
 
     public function updateUser(Request $request)
@@ -611,11 +724,12 @@ class VoucherController extends Controller
                 $query->add('=rate-limit=' . $request->rate_limit);
             }
             
-            // Fix: Map 'validity' to 'session-timeout' if provided
-            if ($request->validity) {
-                $query->add('=session-timeout=' . $request->validity);
-                // Optional: Also set mac-cookie-timeout or similar if needed, but session-timeout is the main one.
-            }
+            $validity = $request->validity ?? '1d';
+            $query->add('=session-timeout=' . $validity);
+            
+            // Build the on-login Mikrotik Script for Auto-Remove
+            $onLoginScript = ":local u \$user;\n:local t \"$validity\";\n:if ([/system scheduler find name=\"\$u\"]=\"\") do={\n   /system scheduler add name=\"\$u\" interval=\$t on-event=\"/ip hotspot active remove [find user=\\\"\$u\\\"]; /ip hotspot user remove [find name=\\\"\$u\\\"]; /system scheduler remove [find name=\\\"\$u\\\"]\"\n}";
+            $query->add('=on-login=' . $onLoginScript);
 
             try {
                 $client->query($query)->read();
@@ -670,10 +784,12 @@ class VoucherController extends Controller
                 $query->add('=rate-limit=' . $request->rate_limit);
             }
 
-            // Fix: Map 'validity' to 'session-timeout'
-            if ($request->validity) {
-                $query->add('=session-timeout=' . $request->validity);
-            }
+            $validity = $request->validity ?? '1d';
+            $query->add('=session-timeout=' . $validity);
+            
+            // Update the on-login Mikrotik Script for Auto-Remove
+            $onLoginScript = ":local u \$user;\n:local t \"$validity\";\n:if ([/system scheduler find name=\"\$u\"]=\"\") do={\n   /system scheduler add name=\"\$u\" interval=\$t on-event=\"/ip hotspot active remove [find user=\\\"\$u\\\"]; /ip hotspot user remove [find name=\\\"\$u\\\"]; /system scheduler remove [find name=\\\"\$u\\\"]\"\n}";
+            $query->add('=on-login=' . $onLoginScript);
             
             // DEBUG: Log request data
             \Log::info('UpdateProfile Request', [
@@ -1148,7 +1264,9 @@ class VoucherController extends Controller
                 DB::raw('MAX(bh.profile) as profile'),
                 DB::raw('MAX(vt.name) as template_name'),
                 DB::raw('COUNT(*) as qty'),
-                DB::raw('SUM(bh.price) as total_price')
+                DB::raw('SUM(bh.price) as total_price'),
+                DB::raw('SUM(CASE WHEN bh.first_login_at IS NOT NULL THEN 1 ELSE 0 END) as qty_sold'),
+                DB::raw('SUM(CASE WHEN bh.first_login_at IS NOT NULL THEN bh.price ELSE 0 END) as total_price_sold')
             )
             ->whereNotNull('bh.batch_id')
             ->where('bh.user_id', auth()->id()) // SECURITY FIX
@@ -1168,6 +1286,211 @@ class VoucherController extends Controller
             
         return view('vouchers.distribution', compact('distributions', 'batches', 'resellers', 'templates'));
 
+    }
+    
+    public function tracking(Request $request) {
+        $batchId = $request->query('batch_id');
+        $vouchers = collect();
+        $batchInfo = null;
+        
+        if ($batchId) {
+            $vouchers = DB::table('billing_history as bh')
+                ->leftJoin('customer_members as cm', 'bh.reseller_id', '=', 'cm.id')
+                ->leftJoin('hotspot_profile_metadata as pm', function($join) {
+                    $join->on('bh.profile', '=', 'pm.profile_name')
+                         ->on('bh.user_id', '=', 'pm.user_id');
+                })
+                ->where('bh.batch_id', $batchId)
+                ->where('bh.user_id', auth()->id())
+                ->select(
+                    'bh.*',
+                    'cm.name as reseller_name',
+                    DB::raw('COALESCE(pm.price, bh.price) as actual_price')
+                )
+                ->orderBy('bh.first_login_at', 'desc')
+                ->orderBy('bh.generated_at', 'desc')
+                ->get();
+                
+            $batchInfo = DB::table('billing_history as bh')
+                ->leftJoin('customer_members as cm', 'bh.reseller_id', '=', 'cm.id')
+                ->leftJoin('voucher_templates as vt', 'bh.template_id', '=', 'vt.id')
+                ->where('bh.batch_id', $batchId)
+                ->where('bh.user_id', auth()->id())
+                ->select(
+                    'bh.generated_at',
+                    'bh.profile', 
+                    'cm.name as reseller_name',
+                    'vt.name as template_name'
+                )
+                ->first();
+        }
+
+        $profiles = [];
+        $client = $this->getClient();
+        if ($client) {
+            try {
+                $profiles = $client->query('/ip/hotspot/user/profile/print')->read();
+            } catch (\Exception $e) {
+                // Ignore API errors for profile fetching
+            }
+        }
+
+        return view('vouchers.tracking', compact('vouchers', 'batchId', 'batchInfo', 'profiles'));
+    }
+    
+    public function updateBatchLimit(Request $request, $batchId) {
+        $request->validate([
+            'timelimit' => 'nullable|string',
+            'datalimit' => 'nullable|string'
+        ]);
+
+        $updateActive = $request->has('update_active');
+        $timeLimit = $request->timelimit;
+        $dataLimit = $request->datalimit;
+
+        if (empty($timeLimit) && empty($dataLimit)) {
+            return back()->with('error', 'Masukkan Time Limit atau Data Limit baru.');
+        }
+
+        $query = BillingHistory::where('batch_id', $batchId)->where('user_id', auth()->id());
+        
+        if (!$updateActive) {
+            $query->whereNull('first_login_at');
+        }
+
+        $vouchers = $query->get();
+
+        if ($vouchers->isEmpty()) {
+            return back()->with('error', 'Tidak ada voucher dalam batch ini yang memenuhi kriteria untuk di-update.');
+        }
+
+        $client = $this->getClient();
+        if (!$client) {
+            return back()->with('error', 'Gagal koneksi ke RouterOS MikroTik.');
+        }
+
+        $successCount = 0;
+
+        try {
+            $mkUsers = $client->query('/ip/hotspot/user/print')->read();
+            $mkUsersMap = [];
+            foreach ($mkUsers as $u) {
+                if (isset($u['name']) && isset($u['.id'])) {
+                    $mkUsersMap[$u['name']] = $u['.id'];
+                }
+            }
+
+            foreach ($vouchers as $v) {
+                if (isset($mkUsersMap[$v->username])) {
+                    $mkId = $mkUsersMap[$v->username];
+
+                    $q = new \RouterOS\Query('/ip/hotspot/user/set');
+                    $q->add('=.id=' . $mkId);
+                    
+                    if (!empty($timeLimit)) $q->add('=limit-uptime=' . $timeLimit);
+                    if (!empty($dataLimit)) $q->add('=limit-bytes-total=' . $dataLimit);
+
+                    try {
+                        $client->query($q)->read();
+                        $successCount++;
+                    } catch (\Exception $e) {
+                        // ignore error for single user update
+                    }
+                }
+            }
+
+            // Sync with DB
+            $dbUpdateQuery = BillingHistory::where('batch_id', $batchId)->where('user_id', auth()->id());
+            if (!$updateActive) {
+                $dbUpdateQuery->whereNull('first_login_at');
+            }
+            
+            $updates = [];
+            if (!empty($timeLimit)) $updates['timelimit'] = $timeLimit;
+            if (!empty($dataLimit)) $updates['datalimit'] = $dataLimit;
+
+            $dbUpdateQuery->update($updates);
+
+            return back()->with('success', "Limit berhasil diubah! {$successCount} voucher di Mikrotik telah diperbarui.");
+        } catch (\Exception $e) {
+            return back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+    
+    public function updateBatchProfile(Request $request, $batchId) {
+        $request->validate([
+            'profile' => 'required'
+        ]);
+
+        $newProfile = $request->profile;
+        $updateActive = $request->has('update_active');
+
+        // Check metadata for new profile to update price and validity correctly
+        $meta = HotspotProfileMetadata::where('profile_name', $newProfile)
+            ->where('user_id', auth()->id())
+            ->first();
+        
+        $newPrice = $meta ? $meta->price : 0;
+        $newValidity = $meta ? $meta->validity : '-';
+
+        $query = BillingHistory::where('batch_id', $batchId)->where('user_id', auth()->id());
+        if (!$updateActive) {
+            $query->whereNull('first_login_at');
+        }
+
+        $vouchers = $query->get();
+        if ($vouchers->isEmpty()) {
+            return back()->with('error', 'Tidak ada voucher dalam batch ini yang dapat diperbarui.');
+        }
+
+        $client = $this->getClient();
+        if (!$client) {
+            return back()->with('error', 'Gagal koneksi ke MikroTik.');
+        }
+
+        $successCount = 0;
+        try {
+            $mkUsers = $client->query('/ip/hotspot/user/print')->read();
+            $mkUsersMap = [];
+            foreach ($mkUsers as $u) {
+                if (isset($u['name']) && isset($u['.id'])) {
+                    $mkUsersMap[$u['name']] = $u['.id'];
+                }
+            }
+
+            foreach ($vouchers as $v) {
+                if (isset($mkUsersMap[$v->username])) {
+                    $mkId = $mkUsersMap[$v->username];
+                    $q = new \RouterOS\Query('/ip/hotspot/user/set');
+                    $q->add('=.id=' . $mkId);
+                    $q->add('=profile=' . $newProfile);
+
+                    try {
+                        $client->query($q)->read();
+                        $successCount++;
+                    } catch (\Exception $e) {
+                         // ignore single user fail
+                    }
+                }
+            }
+
+            // Sync Database
+            $dbUpdateQuery = BillingHistory::where('batch_id', $batchId)->where('user_id', auth()->id());
+            if (!$updateActive) {
+                $dbUpdateQuery->whereNull('first_login_at');
+            }
+
+            $dbUpdateQuery->update([
+                'profile' => $newProfile,
+                'price' => $newPrice,
+                'validity' => $newValidity
+            ]);
+
+            return back()->with('success', "Profil Batch {$batchId} berhasil diubah ke '{$newProfile}'! {$successCount} voucher di Mikrotik diperbarui.");
+
+        } catch (\Exception $e) {
+            return back()->with('error', 'Error: ' . $e->getMessage());
+        }
     }
     
     public function printBatch(Request $request, $batchId) {
